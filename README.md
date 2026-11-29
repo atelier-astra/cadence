@@ -1,4 +1,6 @@
-# Cadence
+# Cadence — by Atelier Astra
+
+*Calm things, carefully made.*
 
 A native macOS typing studio inspired by Monkeytype, built in Swift 6 + SwiftUI + AppKit + `AVAudioEngine` under a **Liquid Glass & Swiss Horology** design system.
 
@@ -25,7 +27,7 @@ A native macOS typing studio inspired by Monkeytype, built in Swift 6 + SwiftUI 
 
 ## Features
 
-- **Zero-Latency Monkeytype Engine**: `Time` (`15s · 30s · 60s · 120s`), `Words` (`10 · 25 · 50 · 100`), `Quote`, and `Zen` modes, with Punctuation (`@`), Numbers (`#`), and `English · Extended · Code` word banks.
+- **Zero-Latency Monkeytype Engine**: `Time` (`15s · 30s · 60s · 120s`), `Words` (`10 · 25 · 50 · 100`), `Quote`, and `Zen` modes, with Punctuation (`@`), Numbers (`#`), Capital Letters (`Aa caps` toggle for lowercase-only typing), and `English · Extended · Code` word banks.
 - **60fps Ghost Pace Caret**: Race your Personal Best (`PB`), Recent Average (`Avg`), or a custom target WPM (`30–180`) with a live pace delta readout.
 - **Procedural Mechanical Switch DSP**: 16-voice stereo `AVAudioEngine` synthesizer with **Thock**, **Creamy**, **Clicky**, **Typewriter**, and **Silent** profiles — zero audio asset files, subtle stereo QWERTY panning, and distinct spacebar/backspace acoustics.
 - **Liquid Glass & 6 Living Themes**: *Kyoto Slate*, *Serika Dark*, *Alpine Dawn*, *Nordic Frost*, *Midnight Cedar*, and *Orbital Violet*, plus translucent frosted desktop glass (`⌘G`).

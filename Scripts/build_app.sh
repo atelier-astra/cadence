@@ -41,7 +41,7 @@ cat > "$CONTENTS/Info.plist" <<EOF
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.cadence.studio.mac</string>
+    <string>com.atelierastra.cadence</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -52,6 +52,8 @@ cat > "$CONTENTS/Info.plist" <<EOF
     <string>1.0.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Atelier Astra. Calm things, carefully made.</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>

@@ -270,10 +270,7 @@ struct SettingsView: View {
 
                         Spacer()
 
-                        Text("Cadence 1.0 · Offline DSP")
-                            .font(.system(size: 11, design: .serif))
-                            .italic()
-                            .foregroundStyle(Color.white.opacity(0.40))
+                        AtelierAstraSignature(productName: "Cadence", version: "1.0")
                     }
                 }
                 .padding(18)
