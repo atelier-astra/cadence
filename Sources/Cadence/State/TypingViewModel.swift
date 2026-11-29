@@ -62,6 +62,12 @@ final class TypingViewModel {
             if mode == .time || mode == .words { restartTest() }
         }
     }
+    var allowCapitals: Bool = true {
+        didSet {
+            persistPreferences()
+            if mode != .zen { restartTest() }
+        }
+    }
     var switchProfile: SwitchSoundProfile = .thock {
         didSet {
             syncAudio()
@@ -241,6 +247,7 @@ final class TypingViewModel {
         self.wordSet = prefs.wordSet
         self.includePunctuation = prefs.includePunctuation
         self.includeNumbers = prefs.includeNumbers
+        self.allowCapitals = prefs.allowCapitals
         self.switchProfile = prefs.switchProfile
         self.soundVolume = prefs.soundVolume
         self.isSoundEnabled = prefs.isSoundEnabled
@@ -264,6 +271,7 @@ final class TypingViewModel {
     // MARK: - Persistence & Audio
 
     private func persistPreferences() {
+        guard !CommandLine.arguments.contains("--export-screenshots") else { return }
         var prefs = CadencePreferences()
         prefs.themeID = themeID
         prefs.mode = mode
@@ -272,6 +280,7 @@ final class TypingViewModel {
         prefs.wordSet = wordSet
         prefs.includePunctuation = includePunctuation
         prefs.includeNumbers = includeNumbers
+        prefs.allowCapitals = allowCapitals
         prefs.switchProfile = switchProfile
         prefs.soundVolume = soundVolume
         prefs.isSoundEnabled = isSoundEnabled
@@ -379,7 +388,8 @@ final class TypingViewModel {
                     count: max(90, timeLimit * 3),
                     wordSet: wordSet,
                     includePunctuation: includePunctuation,
-                    includeNumbers: includeNumbers
+                    includeNumbers: includeNumbers,
+                    allowCapitals: allowCapitals
                 )
             case .words:
                 currentQuoteAuthor = nil
@@ -387,12 +397,14 @@ final class TypingViewModel {
                     count: wordLimit,
                     wordSet: wordSet,
                     includePunctuation: includePunctuation,
-                    includeNumbers: includeNumbers
+                    includeNumbers: includeNumbers,
+                    allowCapitals: allowCapitals
                 )
             case .quote:
                 let prevText = words.joined(separator: " ")
                 let entry = WordBank.randomQuote(excluding: prevText)
-                words = entry.text.split(separator: " ").map(String.init)
+                let quoteText = allowCapitals ? entry.text : entry.text.lowercased()
+                words = quoteText.split(separator: " ").map(String.init)
                 currentQuoteAuthor = entry.author
             case .zen:
                 currentQuoteAuthor = nil
@@ -613,7 +625,8 @@ final class TypingViewModel {
                 count: 60,
                 wordSet: wordSet,
                 includePunctuation: includePunctuation,
-                includeNumbers: includeNumbers
+                includeNumbers: includeNumbers,
+                allowCapitals: allowCapitals
             )
             words.append(contentsOf: more)
             typedWords.append(contentsOf: Array(repeating: "", count: more.count))

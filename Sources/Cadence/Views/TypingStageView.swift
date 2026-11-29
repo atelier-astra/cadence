@@ -167,6 +167,18 @@ struct TypingStageView: View {
                     modifierPill(icon: "number", label: "nums", active: vm.includeNumbers) {
                         vm.includeNumbers.toggle()
                     }
+                    modifierPill(icon: "textformat", label: "caps", active: vm.allowCapitals) {
+                        vm.allowCapitals.toggle()
+                    }
+                    .help("Toggle Capital Letters (Off = lowercase only)")
+                }
+                barDivider
+            } else if vm.mode == .quote {
+                HStack(spacing: 4) {
+                    modifierPill(icon: "textformat", label: "caps", active: vm.allowCapitals) {
+                        vm.allowCapitals.toggle()
+                    }
+                    .help("Toggle Capital Letters (Off = lowercase only)")
                 }
                 barDivider
             }

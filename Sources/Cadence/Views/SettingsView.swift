@@ -190,7 +190,7 @@ struct SettingsView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 386, maxHeight: 386, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 412, maxHeight: 412, alignment: .topLeading)
                 .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.accent)
 
                 // RIGHT COLUMN: Glass & Discipline
@@ -247,6 +247,12 @@ struct SettingsView: View {
                         isOn: $vm.stopOnError
                     )
 
+                    settingToggleRow(
+                        title: "Capital Letters",
+                        subtitle: "Off = lowercase only in quotes, punct & code",
+                        isOn: $vm.allowCapitals
+                    )
+
                     Spacer(minLength: 0)
 
                     HStack(spacing: 8) {
@@ -271,7 +277,7 @@ struct SettingsView: View {
                     }
                 }
                 .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 386, maxHeight: 386, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 412, maxHeight: 412, alignment: .topLeading)
                 .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.secondaryAccent)
             }
         }

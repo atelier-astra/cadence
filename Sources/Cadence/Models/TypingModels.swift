@@ -215,6 +215,7 @@ struct CadencePreferences: Codable, Sendable {
     var wordSet: WordSet = .english200
     var includePunctuation: Bool = false
     var includeNumbers: Bool = false
+    var allowCapitals: Bool = true
     var switchProfile: SwitchSoundProfile = .thock
     var soundVolume: Double = 0.74
     var isSoundEnabled: Bool = true
@@ -241,6 +242,7 @@ struct CadencePreferences: Codable, Sendable {
         wordSet = try c.decodeIfPresent(WordSet.self, forKey: .wordSet) ?? .english200
         includePunctuation = try c.decodeIfPresent(Bool.self, forKey: .includePunctuation) ?? false
         includeNumbers = try c.decodeIfPresent(Bool.self, forKey: .includeNumbers) ?? false
+        allowCapitals = try c.decodeIfPresent(Bool.self, forKey: .allowCapitals) ?? true
         switchProfile = try c.decodeIfPresent(SwitchSoundProfile.self, forKey: .switchProfile) ?? .thock
         soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume) ?? 0.74
         isSoundEnabled = try c.decodeIfPresent(Bool.self, forKey: .isSoundEnabled) ?? true

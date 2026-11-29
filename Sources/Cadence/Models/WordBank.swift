@@ -141,7 +141,8 @@ enum WordBank {
         count: Int,
         wordSet: WordSet,
         includePunctuation: Bool,
-        includeNumbers: Bool
+        includeNumbers: Bool,
+        allowCapitals: Bool = true
     ) -> [String] {
         let source: [String] = switch wordSet {
         case .english200: english200
@@ -152,7 +153,7 @@ enum WordBank {
         var result: [String] = []
         result.reserveCapacity(count)
         var lastWord = ""
-        var capitalizeNext = includePunctuation
+        var capitalizeNext = includePunctuation && allowCapitals
 
         for i in 0..<count {
             if includeNumbers && i > 0 && Int.random(in: 0..<10) == 0 {
@@ -169,7 +170,7 @@ enum WordBank {
             lastWord = candidate
 
             if includePunctuation && wordSet != .code {
-                if capitalizeNext {
+                if capitalizeNext && allowCapitals {
                     candidate = candidate.prefix(1).uppercased() + candidate.dropFirst()
                     capitalizeNext = false
                 }
@@ -178,17 +179,21 @@ enum WordBank {
                     candidate += "."
                 } else if roll == 0 {
                     candidate += "."
-                    capitalizeNext = true
+                    capitalizeNext = allowCapitals
                 } else if roll == 1 {
                     candidate += ","
                 } else if roll == 2 {
                     candidate += "?"
-                    capitalizeNext = true
+                    capitalizeNext = allowCapitals
                 } else if roll == 3 {
                     candidate += ";"
                 } else if roll == 4 {
                     candidate = "\"\(candidate)\""
                 }
+            }
+
+            if !allowCapitals {
+                candidate = candidate.lowercased()
             }
 
             result.append(candidate)
