@@ -208,7 +208,7 @@ struct TestResultRecord: Identifiable, Codable, Sendable {
 }
 
 struct CadencePreferences: Codable, Sendable {
-    var themeID: CadenceThemeID = .kyotoSlate
+    var themeID: CadenceThemeID = .atelierAstra
     var mode: TestMode = .time
     var timeLimit: Int = 30
     var wordLimit: Int = 25
@@ -235,7 +235,7 @@ struct CadencePreferences: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        themeID = try c.decodeIfPresent(CadenceThemeID.self, forKey: .themeID) ?? .kyotoSlate
+        themeID = try c.decodeIfPresent(CadenceThemeID.self, forKey: .themeID) ?? .atelierAstra
         mode = try c.decodeIfPresent(TestMode.self, forKey: .mode) ?? .time
         timeLimit = try c.decodeIfPresent(Int.self, forKey: .timeLimit) ?? 30
         wordLimit = try c.decodeIfPresent(Int.self, forKey: .wordLimit) ?? 25

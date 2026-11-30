@@ -97,25 +97,23 @@ struct MainView: View {
 
     private var topNavigationBar: some View {
         HStack(spacing: 12) {
-            // Editorial Serif Wordmark + Glowing Keycap Pearl
+            // Atelier Astra Studio Mark + Editorial Serif Wordmark
             HStack(spacing: 9) {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [Color.white, vm.theme.accent, vm.theme.secondaryAccent],
-                            center: UnitPoint(x: 0.32, y: 0.32),
-                            startRadius: 0,
-                            endRadius: 8
-                        )
-                    )
-                    .frame(width: 12, height: 12)
-                    .shadow(color: vm.theme.accent.opacity(0.85), radius: 8)
+                AtelierAstraMark(size: 24)
 
-                Text("Cadence")
-                    .font(.system(size: 16.5, weight: .regular, design: .serif))
-                    .foregroundStyle(Color.white.opacity(0.94))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 0.5) {
+                    Text("Cadence")
+                        .font(.system(size: 16, weight: .regular, design: .serif))
+                        .foregroundStyle(Color.white.opacity(0.95))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Text("BY ATELIER ASTRA")
+                        .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                        .tracking(1.1)
+                        .foregroundStyle(Color(red: 63.0/255.0, green: 242.0/255.0, blue: 1.0).opacity(0.72))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             .padding(.leading, 58)
 
@@ -217,7 +215,7 @@ struct MainView: View {
                 .foregroundStyle(Color.white.opacity(hoveredTheme != nil ? 0.64 : 0.40))
                 .animation(.easeInOut(duration: 0.16), value: hoveredTheme)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 3.5) {
                 ForEach(CadenceTheme.all) { t in
                     let isSelected = vm.themeID == t.id
                     let isHovered = hoveredTheme == t.id
@@ -226,7 +224,7 @@ struct MainView: View {
                             vm.themeID = t.id
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5.5) {
                             Circle()
                                 .fill(
                                     RadialGradient(
@@ -236,17 +234,17 @@ struct MainView: View {
                                         endRadius: 6
                                     )
                                 )
-                                .frame(width: 8.5, height: 8.5)
+                                .frame(width: 8, height: 8)
                                 .shadow(color: t.accent.opacity(isSelected ? 0.95 : 0.32), radius: isSelected ? 6 : 2)
 
                             Text(t.name)
-                                .font(.system(size: 12, weight: isSelected ? .medium : .regular, design: .serif))
+                                .font(.system(size: 11.5, weight: isSelected ? .medium : .regular, design: .serif))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .foregroundStyle(isSelected ? Color.white : Color.white.opacity(isHovered ? 0.88 : 0.54))
                         }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6.5)
+                        .padding(.horizontal, 9.5)
+                        .padding(.vertical, 6)
                         .background(
                             Capsule().fill(
                                 isSelected

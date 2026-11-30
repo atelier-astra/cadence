@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum CadenceThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
+    case atelierAstra
     case kyotoSlate
     case serikaDark
     case alpineDawn
@@ -25,6 +26,19 @@ struct CadenceTheme: Identifiable, Sendable {
     let untypedText: Color
 
     static let all: [CadenceTheme] = [
+        CadenceTheme(
+            id: .atelierAstra,
+            name: "Atelier Astra",
+            tagline: "Holo cyan & warm studio lamp",
+            baseTop: Color(red: 7.0/255.0, green: 11.0/255.0, blue: 18.0/255.0),
+            baseMid: Color(red: 11.0/255.0, green: 22.0/255.0, blue: 34.0/255.0),
+            baseBottom: Color(red: 9.0/255.0, green: 13.0/255.0, blue: 24.0/255.0),
+            accent: Color(red: 63.0/255.0, green: 242.0/255.0, blue: 1.0),
+            secondaryAccent: Color(red: 1.0, green: 180.0/255.0, blue: 94.0/255.0),
+            errorColor: Color(red: 1.0, green: 90.0/255.0, blue: 100.0/255.0),
+            correctText: Color(red: 196.0/255.0, green: 244.0/255.0, blue: 1.0),
+            untypedText: Color(red: 143.0/255.0, green: 179.0/255.0, blue: 194.0/255.0)
+        ),
         CadenceTheme(
             id: .kyotoSlate,
             name: "Kyoto Slate",

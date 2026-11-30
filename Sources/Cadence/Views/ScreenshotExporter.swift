@@ -52,7 +52,8 @@ enum ScreenshotExporter {
 
         // 1. Typing stage (with mid-flow words typed + live Ghost Pace Caret!)
         withTransaction(Transaction(animation: nil)) {
-            vm.themeID = .kyotoSlate
+            vm.themeID = .atelierAstra
+            vm.isTranslucentGlass = false
             vm.mode = .time
             vm.timeLimit = 30
             vm.selectedTab = .type
