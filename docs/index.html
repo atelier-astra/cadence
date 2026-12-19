@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cadence is a calm, native macOS typing studio built in Swift 6 with a 60fps Ghost Pace Caret, 16-voice stereo procedural mechanical switch audio, and Archival Paper & Matte Blackboard surfaces.">
+  <meta name="theme-color" content="#faf8f4">
+  <title>Cadence — A Calmer Typing Studio for macOS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M33 17.5V27a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6h9.5' fill='none' stroke='%23191918' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 14v12' fill='none' stroke='%23191918' stroke-width='3.6' stroke-linecap='round'/%3E%3Ccircle cx='31.6' cy='8.4' r='3.1' fill='%23b4822a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <header class="nav-shell">
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="Cadence home">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M33 17.5V27a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6h9.5"/>
+          <path d="M20 14v12"/>
+          <circle class="gleam" cx="31.6" cy="8.4" r="3.1"/>
+        </svg>
+        <span>Cadence</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#showcase">Studio</a>
+        <a href="#capabilities">Overview</a>
+        <a href="#surfaces">Surfaces</a>
+        <a href="#install">Install</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" aria-label="Switch to Matte Blackboard appearance" aria-pressed="false">
+          <span class="toggle-dot" aria-hidden="true"></span>
+          <span class="theme-label">Blackboard</span>
+        </button>
+        <a class="nav-link-quiet" href="https://github.com/atelier-astra/cadence">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">v2.0.0 &nbsp;·&nbsp; Native Swift 6 for macOS 14+ &nbsp;·&nbsp; Universal</p>
+        <h1>A calmer space<br>for <em>keystrokes.</em></h1>
+        <p class="lede">
+          Zero-latency typing drills, a 60fps Ghost Pace Caret, and real-time stereo mechanical switch acoustics —
+          crafted on Archival Drafting Paper and Matte Blackboard with strictly 0% idle CPU.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/atelier-astra/cadence/releases/download/v2.0.0/Cadence-2.0.0.dmg">
+            Download v2.0.0 DMG
+          </a>
+          <a class="btn btn-secondary" href="#install">
+            Install with Homebrew
+          </a>
+        </div>
+
+        <div class="hero-brew">
+          <code>brew install --cask atelier-astra/tap/cadence</code>
+          <button
+            class="copy-inline"
+            type="button"
+            data-copy="brew tap atelier-astra/tap && brew trust atelier-astra/tap && brew install --cask atelier-astra/tap/cadence"
+          >Copy</button>
+        </div>
+      </div>
+
+      <div class="showcase" id="showcase">
+        <div class="module-tabs" role="tablist" aria-label="Cadence studio views">
+          <button class="module-tab is-active" type="button" role="tab" aria-selected="true" data-module="type">Typing Stage</button>
+          <button class="module-tab" type="button" role="tab" aria-selected="false" data-module="results">Results &amp; Curve</button>
+          <button class="module-tab" type="button" role="tab" aria-selected="false" data-module="history">History &amp; Bests</button>
+          <button class="module-tab" type="button" role="tab" aria-selected="false" data-module="settings">Preferences</button>
+        </div>
+
+        <figure class="window-frame">
+          <img
+            id="showcase-img"
+            class="theme-shot"
+            src="screenshots/cadence-paper-type.png"
+            data-light="screenshots/cadence-paper-type.png"
+            data-dark="screenshots/cadence-blackboard-type.png"
+            alt="Cadence borderless typing stage with drafting progress ruler, rolling WPM counter, and 60fps Ghost Pace Caret"
+            width="2000"
+            height="1400"
+          >
+        </figure>
+        <p class="showcase-caption" id="showcase-caption">
+          Borderless drafting canvas with precision tick-mark progress ruler, 60fps Ghost Pace Caret, and focus-dimming chrome.
+        </p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="capabilities">
+      <div class="section-head">
+        <p class="eyebrow">BUILT FOR RHYTHM</p>
+        <h2>Everything tactile,<br><em>nothing noisy.</em></h2>
+      </div>
+
+      <div class="spec-grid">
+        <article class="spec-card">
+          <span class="spec-num">01</span>
+          <h3>Zero-Latency Engine</h3>
+          <p>
+            <code>Time</code> (15–120s), <code>Words</code> (10–100), curated <code>Quotes</code>, and free-flow <code>Zen</code> modes,
+            paired with Punctuation, Numbers, lowercase-only Capital Letters toggle, and English / Extended / Code word banks.
+          </p>
+        </article>
+
+        <article class="spec-card">
+          <span class="spec-num">02</span>
+          <h3>60fps Ghost Pace Caret</h3>
+          <p>
+            Race your Personal Best, recent average, or a custom WPM target (30–180) with live pace delta feedback.
+            Unmounts completely when paused to guarantee <code>0.0%</code> idle CPU.
+          </p>
+        </article>
+
+        <article class="spec-card">
+          <span class="spec-num">03</span>
+          <h3>Procedural Switch DSP</h3>
+          <p>
+            16-voice allocation-free stereo <code>AVAudioEngine</code> synthesizer with <strong>Thock</strong>, <strong>Creamy</strong>,
+            <strong>Clicky</strong>, <strong>Typewriter</strong>, and <strong>Silent</strong> profiles — zero audio files and subtle QWERTY panning.
+          </p>
+        </article>
+
+        <article class="spec-card">
+          <span class="spec-num">04</span>
+          <h3>Honest Pace Analytics</h3>
+          <p>
+            Per-second WPM, Raw WPM, and error curve plots, keystroke composition drafting ruler, consistency stability,
+            Personal Best matrices, click-to-inspect history, and targeted missed-word practice drills.
+          </p>
+        </article>
+
+        <article class="spec-card">
+          <span class="spec-num">05</span>
+          <h3>Keyboard-First Studio</h3>
+          <p>
+            <code>Tab</code> instant restart, <code>⌥⌫</code> clear word, <code>⌘K</code> Command Palette across modes and switch profiles,
+            <code>⌘\</code> collapsible 74pt rail, and <code>⌘Z</code> Undo if you clear session history.
+          </p>
+        </article>
+
+        <article class="spec-card">
+          <span class="spec-num">06</span>
+          <h3>Native &amp; Offline</h3>
+          <p>
+            Pure Swift 6, SwiftUI, AppKit, and CoreAudio — zero third-party dependencies, zero telemetry, zero network calls.
+            All history and preferences stay locally under <code>~/Library/Application Support/Cadence</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="surfaces">
+      <div class="section-head split-head">
+        <div>
+          <p class="eyebrow">ADAPTIVE APPEARANCE</p>
+          <h2>Paper by day,<br><em>Blackboard by night.</em></h2>
+        </div>
+        <div class="head-aside">
+          <p>
+            Follows macOS Light &amp; Dark automatically with adjustable frosted behind-window translucency —
+            or flip surfaces anytime with <code>⌥⌘T</code>.
+          </p>
+          <button class="text-action theme-inline" type="button">Preview opposite surface →</button>
+        </div>
+      </div>
+
+      <div class="surface-pair">
+        <figure class="surface-shot">
+          <img src="screenshots/cadence-paper-results.png" alt="Cadence session results curve in Archival Paper light appearance" loading="lazy">
+          <figcaption><span>Archival Paper</span><span>Light appearance</span></figcaption>
+        </figure>
+        <figure class="surface-shot">
+          <img src="screenshots/cadence-blackboard-type.png" alt="Cadence borderless typing stage in Matte Blackboard dark appearance" loading="lazy">
+          <figcaption><span>Matte Blackboard</span><span>Dark appearance</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section wrap" id="install">
+      <div class="section-head">
+        <p class="eyebrow">OPEN SOURCE · MIT LICENSE</p>
+        <h2>Ready when <em>you are.</em></h2>
+      </div>
+
+      <div class="install-grid">
+        <div class="install-box">
+          <div class="install-top">
+            <span class="install-label">Homebrew Cask (Recommended)</span>
+            <button
+              class="copy-btn"
+              type="button"
+              data-copy="brew tap atelier-astra/tap
+brew trust atelier-astra/tap
+brew install --cask atelier-astra/tap/cadence"
+            >Copy commands</button>
+          </div>
+          <pre><code>brew tap atelier-astra/tap
+brew trust atelier-astra/tap
+brew install --cask atelier-astra/tap/cadence</code></pre>
+          <p class="install-note">Universal macOS 14+ build (Apple Silicon &amp; Intel). If Gatekeeper prompts on first launch, run <code>xattr -cr /Applications/Cadence.app</code>. Upgrade anytime with <code>brew upgrade --cask cadence</code>.</p>
+          <span class="copy-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="install-box">
+          <div class="install-top">
+            <span class="install-label">Direct Download</span>
+            <span class="version-pill">v2.0.0</span>
+          </div>
+          <p class="install-copy">
+            Grab the signed Universal disk image straight from GitHub Releases and drag <strong>Cadence.app</strong> into Applications.
+          </p>
+          <div class="install-links">
+            <a class="btn btn-primary" href="https://github.com/atelier-astra/cadence/releases/download/v2.0.0/Cadence-2.0.0.dmg">Download Cadence-2.0.0.dmg</a>
+            <a class="text-action" href="https://github.com/atelier-astra/cadence/releases/latest">Release notes &amp; SHA-256 ↗</a>
+          </div>
+          <p class="install-note">Ad-hoc signed (no paid notarization): if Gatekeeper prompts on manual DMG installs, run <code>xattr -cr /Applications/Cadence.app</code>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <div class="footer-left">
+      <a class="brand brand-sm" href="#top" aria-label="Cadence">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M33 17.5V27a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6h9.5"/>
+          <path d="M20 14v12"/>
+          <circle class="gleam" cx="31.6" cy="8.4" r="3.1"/>
+        </svg>
+        <span>Cadence</span>
+      </a>
+      <span class="footer-note">Atelier Astra · Calm things, carefully made. · MIT License</span>
+    </div>
+
+    <div class="footer-links">
+      <a href="https://github.com/atelier-astra/cadence">GitHub</a>
+      <a href="https://github.com/atelier-astra/homebrew-tap">Homebrew Tap</a>
+      <a href="https://github.com/atelier-astra/design-system">Design System</a>
+      <a href="https://atelier-astra.github.io/luster/">Luster</a>
+    </div>
+  </footer>
+</body>
+</html>

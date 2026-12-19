@@ -1,260 +1,334 @@
+import CadenceCore
 import SwiftUI
 
 struct ResultsView: View {
     @Bindable var vm: TypingViewModel
     let result: TestResultRecord
-    @State private var copiedBadge = false
+    let palette: StudioPalette
+    var isHistoryInspection: Bool = false
+    var onBackToHistory: (() -> Void)? = nil
+
     @State private var hoveredSecond: Int?
 
     var body: some View {
-        VStack(spacing: 18) {
-            // Top Hero Row: WPM + Accuracy on Left, Smooth Interactive WPM/Raw/Errors Chart on Right
-            HStack(alignment: .center, spacing: 22) {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 8) {
-                            Text("wpm")
-                                .font(.system(size: 14, design: .serif))
-                                .italic()
-                                .foregroundStyle(Color.white.opacity(0.54))
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 22) {
+                // Header Row
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(isHistoryInspection ? "SESSION RECORD" : "SESSION COMPLETE")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(1.3)
+                            .foregroundStyle(palette.inkTertiary)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(isHistoryInspection ? "Session Review" : "Cadence Summary")
+                                .font(.system(size: 24, design: .serif))
+                                .foregroundStyle(palette.inkPrimary)
                             if result.isPersonalBest {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "crown.fill")
-                                        .font(.system(size: 9.5))
-                                    Text("NEW PB")
-                                        .font(.system(size: 9.5, weight: .bold))
-                                        .tracking(1.1)
-                                }
-                                .foregroundStyle(Color(red: 0.06, green: 0.07, blue: 0.10))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(
-                                    Capsule().fill(
-                                        LinearGradient(
-                                            colors: [Color.white, vm.theme.secondaryAccent],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                )
-                                .shadow(color: vm.theme.secondaryAccent.opacity(0.65), radius: 8)
+                                StudioStampBadge(text: "NEW PB", tint: palette.amber)
+                            }
+                        }
+                    }
+
+                    Spacer()
+
+                    if isHistoryInspection, let onBackToHistory {
+                        Button(action: onBackToHistory) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text("Back to History")
+                                    .font(.system(size: 11.5, weight: .medium))
+                            }
+                            .foregroundStyle(palette.inkPrimary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(palette.hairlineStrong, lineWidth: 0.85)
+                            )
+                        }
+                        .buttonStyle(StudioTactileButtonStyle())
+                    }
+                }
+
+                Rectangle().fill(palette.hairline).frame(height: 0.75)
+
+                // Hero WPM + Horological Drafting Accuracy Dial + Curve Plot
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("NET SPEED")
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .tracking(1.2)
+                                .foregroundStyle(palette.inkTertiary)
+
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(Int(result.wpm.rounded()))")
+                                    .font(.system(size: 54, weight: .regular, design: .serif))
+                                    .monospacedDigit()
+                                    .foregroundStyle(palette.inkPrimary)
+                                Text("wpm")
+                                    .font(.system(size: 15, design: .serif))
+                                    .italic()
+                                    .foregroundStyle(palette.amber)
                             }
                         }
 
-                        Text("\(Int(result.wpm.rounded()))")
-                            .font(.system(size: 62, weight: .ultraLight))
-                            .monospacedDigit()
-                            .foregroundStyle(vm.theme.accent)
-                            .shadow(color: vm.theme.accent.opacity(0.45), radius: 16)
-                    }
+                        // Quiet Drafting Accuracy Ring (zero neon glow)
+                        HStack(spacing: 14) {
+                            ZStack {
+                                Circle()
+                                    .stroke(palette.hairline, lineWidth: 2.5)
+                                Circle()
+                                    .trim(from: 0, to: min(1.0, max(0.02, result.accuracy / 100.0)))
+                                    .stroke(
+                                        result.accuracy >= 95 ? palette.sage : (result.accuracy >= 88 ? palette.amber : palette.terracotta),
+                                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                                    )
+                                    .rotationEffect(.degrees(-90))
 
-                    // Swiss Horology Luminous Accuracy Dial Ring
-                    HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color.white.opacity(0.09), lineWidth: 3.0)
-                            Circle()
-                                .trim(from: 0, to: min(1.0, max(0.02, result.accuracy / 100.0)))
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [vm.theme.secondaryAccent, vm.theme.accent, Color.white],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    style: StrokeStyle(lineWidth: 3.0, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .shadow(color: vm.theme.accent.opacity(0.7), radius: 6)
+                                Text("\(Int(result.accuracy.rounded()))%")
+                                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(palette.inkPrimary)
+                            }
+                            .frame(width: 56, height: 56)
 
-                            Text("\(Int(result.accuracy.rounded()))%")
-                                .font(.system(size: 16, weight: .light))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white.opacity(0.95))
-                        }
-                        .frame(width: 58, height: 58)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("accuracy")
-                                .font(.system(size: 13.5, design: .serif))
-                                .italic()
-                                .foregroundStyle(Color.white.opacity(0.56))
-                            Text("\(result.correctChars) clean")
-                                .font(.system(size: 11))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white.opacity(0.38))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("accuracy")
+                                    .font(.system(size: 13.5, design: .serif))
+                                    .italic()
+                                    .foregroundStyle(palette.inkSecondary)
+                                Text("\(result.correctChars) clean chars")
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(palette.inkTertiary)
+                            }
                         }
                     }
-                }
-                .frame(width: 174, alignment: .leading)
+                    .frame(width: 176, alignment: .leading)
 
-                // Interactive Monkeytype-Grade WPM / Raw / Errors Curve Chart
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        HStack(spacing: 12) {
-                            chartLegendDot(color: vm.theme.accent, label: "wpm")
-                            chartLegendDot(color: Color.white.opacity(0.40), label: "raw")
-                            chartLegendDot(color: vm.theme.errorColor, label: "errors")
+                    Rectangle()
+                        .fill(palette.hairline)
+                        .frame(width: 0.75, height: 204)
+
+                    // Flat Hairline-Ruled Interactive Pace Curve
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            HStack(spacing: 14) {
+                                chartLegend(color: palette.amber, label: "wpm")
+                                chartLegend(color: palette.inkSecondary, label: "raw", dashed: true)
+                                chartLegend(color: palette.terracotta, label: "errors")
+                            }
+                            Spacer()
+                            if let sec = hoveredSecond,
+                               let pt = result.samples.first(where: { $0.second == sec }) {
+                                Text("\(pt.second)s · \(Int(pt.wpm.rounded())) wpm · \(Int(pt.rawWpm.rounded())) raw\(pt.errors > 0 ? " · \(pt.errors) err" : "")")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(palette.amber)
+                            } else if let author = result.quoteAuthor {
+                                Text("Quote · \(author)")
+                                    .font(.system(size: 12, design: .serif))
+                                    .italic()
+                                    .foregroundStyle(palette.inkSecondary)
+                            } else {
+                                Text("Hover curve to inspect per-second pace")
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(palette.inkTertiary)
+                            }
                         }
-                        Spacer()
-                        if let sec = hoveredSecond,
-                           let pt = result.samples.first(where: { $0.second == sec }) {
-                            Text("\(pt.second)s · \(Int(pt.wpm.rounded())) wpm · \(Int(pt.rawWpm.rounded())) raw\(pt.errors > 0 ? " · \(pt.errors) err" : "")")
-                                .font(.system(size: 11, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(vm.theme.accent)
-                        } else if let author = result.quoteAuthor {
-                            Text("Quote · \(author)")
-                                .font(.system(size: 11.5, design: .serif))
-                                .italic()
-                                .foregroundStyle(Color.white.opacity(0.48))
-                        }
-                    }
 
-                    ResultCurveChart(
-                        samples: result.samples,
-                        accent: vm.theme.accent,
-                        errorColor: vm.theme.errorColor,
-                        hoveredSecond: $hoveredSecond
-                    )
-                    .frame(height: 176)
-                }
-                .padding(18)
-                .frame(maxWidth: .infinity)
-                .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.accent)
-            }
-
-            // 4 Liquid Glass Secondary Metric Tiles
-            HStack(spacing: 12) {
-                statTile(
-                    label: "test type",
-                    value: result.modeBadge,
-                    detail: "\(result.wordSet.title)\(result.includePunctuation ? " · punct" : "")\(result.includeNumbers ? " · nums" : "")"
-                )
-                statTile(
-                    label: "raw wpm",
-                    value: "\(Int(result.rawWpm.rounded()))",
-                    detail: String(format: "%.1fs elapsed", result.elapsedSeconds)
-                )
-                statTile(
-                    label: "characters",
-                    value: "\(result.correctChars)/\(result.incorrectChars)/\(result.extraChars)/\(result.missedChars)",
-                    detail: "correct · wrong · extra · missed"
-                )
-                statTile(
-                    label: "consistency",
-                    value: "\(Int(result.consistency.rounded()))%",
-                    detail: "pace stability"
-                )
-            }
-
-            // Action Bar
-            HStack(spacing: 12) {
-                Button {
-                    vm.restartTest()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 12.5, weight: .bold))
-                        Text("Next Test")
-                            .font(.system(size: 13.5, weight: .semibold))
-                        Text("Tab")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.black.opacity(0.14)))
-                    }
-                    .foregroundStyle(Color(red: 0.05, green: 0.07, blue: 0.11))
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.96), vm.theme.accent.opacity(0.84)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+                        ResultCurveChart(
+                            samples: result.samples,
+                            palette: palette,
+                            hoveredSecond: $hoveredSecond
                         )
+                        .frame(height: 176)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+
+                // Joined 4-Cell Metric Index Strip (Canonical Atelier Astra Pattern)
+                HStack(spacing: 0) {
+                    indexCell(
+                        eyebrow: "TEST TYPE",
+                        value: result.modeBadge,
+                        detail: "\(result.wordSet.title)\(result.includePunctuation ? " · punct" : "")\(result.includeNumbers ? " · nums" : "")"
                     )
-                    .shadow(color: vm.theme.accent.opacity(0.36), radius: 14, y: 4)
+                    verticalRule
+                    indexCell(
+                        eyebrow: "RAW SPEED",
+                        value: "\(Int(result.rawWpm.rounded())) wpm",
+                        detail: String(format: "%.1fs elapsed", result.elapsedSeconds)
+                    )
+                    verticalRule
+                    indexCell(
+                        eyebrow: "CHARACTERS",
+                        value: "\(result.correctChars)/\(result.incorrectChars)/\(result.extraChars)/\(result.missedChars)",
+                        detail: "correct · wrong · extra · missed"
+                    )
+                    verticalRule
+                    indexCell(
+                        eyebrow: "CONSISTENCY",
+                        value: "\(Int(result.consistency.rounded()))%",
+                        detail: "pace stability"
+                    )
                 }
-                .buttonStyle(.plain)
+                .background(palette.surfaceSubtle)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
 
-                actionPill(icon: "arrow.counterclockwise", title: "Repeat") {
-                    vm.repeatSameTest()
-                }
-
-                if vm.hasMissedWordsToPractice {
-                    actionPill(icon: "target", title: "Practice Missed", tint: vm.theme.secondaryAccent) {
-                        vm.practiceMissedWords()
+                // Precision Character Composition Ruler
+                let totalChars = max(1, result.correctChars + result.incorrectChars + result.extraChars + result.missedChars)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("KEYSTROKE COMPOSITION")
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .tracking(1.1)
+                            .foregroundStyle(palette.inkTertiary)
+                        Spacer()
+                        Text("\(result.correctChars) of \(totalChars) clean")
+                            .font(.system(size: 10, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.inkSecondary)
                     }
+                    DraftingRulerMeter(
+                        segments: [
+                            .init(id: "correct", fraction: Double(result.correctChars) / Double(totalChars), color: palette.sage),
+                            .init(id: "incorrect", fraction: Double(result.incorrectChars) / Double(totalChars), color: palette.terracotta),
+                            .init(id: "extra", fraction: Double(result.extraChars) / Double(totalChars), color: palette.amber),
+                            .init(id: "missed", fraction: Double(result.missedChars) / Double(totalChars), color: palette.slate)
+                        ],
+                        palette: palette,
+                        tickCount: 48
+                    )
                 }
 
-                actionPill(icon: copiedBadge ? "checkmark" : "doc.on.doc", title: copiedBadge ? "Copied" : "Copy") {
-                    vm.copyLastResultSummary()
-                    withAnimation(.easeOut(duration: 0.16)) { copiedBadge = true }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                        withAnimation(.easeOut(duration: 0.2)) { copiedBadge = false }
+                // Action Bar
+                HStack(spacing: 10) {
+                    if !isHistoryInspection {
+                        Button {
+                            vm.restartTest()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("Next Test")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                Text("Tab")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .padding(.horizontal, 5.5)
+                                    .padding(.vertical, 2)
+                                    .background(RoundedRectangle(cornerRadius: 3.5).fill(palette.ctaInk.opacity(0.16)))
+                            }
+                            .foregroundStyle(palette.ctaInk)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(palette.ctaFill))
+                        }
+                        .buttonStyle(StudioTactileButtonStyle())
+
+                        secondaryAction(icon: "arrow.counterclockwise", title: "Repeat") {
+                            vm.repeatSameTest()
+                        }
+
+                        if vm.hasMissedWordsToPractice {
+                            secondaryAction(icon: "target", title: "Practice Missed", tint: palette.amber) {
+                                vm.practiceMissedWords()
+                            }
+                        }
                     }
+
+                    secondaryAction(icon: "doc.on.doc", title: "Copy Summary") {
+                        vm.copyResultSummary(result)
+                    }
+
+                    Spacer()
                 }
+                .padding(.top, 4)
             }
-            .padding(.top, 4)
-        }
-        .frame(maxWidth: 860)
-    }
-
-    private func chartLegendDot(color: Color, label: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 6.5, height: 6.5)
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.white.opacity(0.48))
+            .padding(.horizontal, 36)
+            .padding(.top, 42)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 880, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private func statTile(label: String, value: String, detail: String) -> some View {
+    private var verticalRule: some View {
+        Rectangle()
+            .fill(palette.hairline)
+            .frame(width: 0.75)
+    }
+
+    private func indexCell(eyebrow: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 11, design: .serif))
-                .italic()
-                .foregroundStyle(Color.white.opacity(0.48))
+            Text(eyebrow)
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(palette.inkTertiary)
             Text(value)
-                .font(.system(size: 20, weight: .light))
+                .font(.system(size: 18, weight: .regular, design: .serif))
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.94))
+                .foregroundStyle(palette.inkPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(detail)
                 .font(.system(size: 10))
-                .foregroundStyle(Color.white.opacity(0.38))
+                .foregroundStyle(palette.inkSecondary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 15)
+        .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), tint: vm.theme.accent, fillOpacity: 0.20)
     }
 
-    private func actionPill(icon: String, title: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                Text(title)
-                    .font(.system(size: 12.5, weight: .medium))
+    private func chartLegend(color: Color, label: String, dashed: Bool = false) -> some View {
+        HStack(spacing: 5) {
+            if dashed {
+                Rectangle()
+                    .stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                    .frame(width: 11, height: 1.5)
+            } else {
+                Circle().fill(color).frame(width: 6, height: 6)
             }
-            .foregroundStyle(Color.white.opacity(0.86))
-            .padding(.horizontal, 15)
-            .padding(.vertical, 9.5)
-            .liquidGlass(in: Capsule(), tint: tint, fillOpacity: 0.16)
+            Text(label)
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(palette.inkSecondary)
         }
-        .buttonStyle(.plain)
+    }
+
+    private func secondaryAction(icon: String, title: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        let fg = tint ?? palette.inkPrimary
+        return Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .medium))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(fg)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8.5)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(palette.surfaceSubtle)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(tint?.opacity(0.55) ?? palette.hairlineStrong, lineWidth: 0.85)
+                    )
+            )
+        }
+        .buttonStyle(StudioTactileButtonStyle())
     }
 }
 
 private struct ResultCurveChart: View {
     let samples: [TestSamplePoint]
-    let accent: Color
-    let errorColor: Color
+    let palette: StudioPalette
     @Binding var hoveredSecond: Int?
 
     private let padLeft: CGFloat = 34
@@ -318,35 +392,35 @@ private struct ResultCurveChart: View {
         points: [TestSamplePoint],
         yMax: Double
     ) {
-        // Horizontal horology gridlines
+        // Hairline horizontal drafting grid
         for step in 0...3 {
             let frac = Double(step) / 3.0
             let y = padTop + CGFloat(1.0 - frac) * plotH
             var line = Path()
             line.move(to: CGPoint(x: padLeft, y: y))
             line.addLine(to: CGPoint(x: w - padRight, y: y))
-            ctx.stroke(line, with: .color(Color.white.opacity(0.07)), lineWidth: 0.8)
+            ctx.stroke(line, with: .color(palette.hairline), lineWidth: 0.75)
 
             let labelVal = Int((yMax * frac).rounded())
             let text = Text("\(labelVal)")
-                .font(.system(size: 9.5))
-                .foregroundStyle(Color.white.opacity(0.36))
+                .font(.system(size: 9.5, design: .monospaced))
+                .foregroundStyle(palette.inkTertiary)
             ctx.draw(text, at: CGPoint(x: padLeft - 16, y: y), anchor: .center)
         }
 
         guard points.count >= 2 else { return }
 
-        // Raw WPM dashed curve
+        // Raw WPM dashed drafting line
         let rawPts = points.enumerated().map {
             CGPoint(x: xPos($0.offset, count: points.count, plotW: plotW), y: yPos($0.element.rawWpm, yMax: yMax, plotH: plotH))
         }
         ctx.stroke(
             smoothCurvePath(through: rawPts),
-            with: .color(Color.white.opacity(0.28)),
-            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 4])
+            with: .color(palette.inkSecondary.opacity(0.55)),
+            style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [4, 4])
         )
 
-        // WPM area fill + luminous stroke
+        // Net WPM curve + understated mineral wash
         let wpmPts = points.enumerated().map {
             CGPoint(x: xPos($0.offset, count: points.count, plotW: plotW), y: yPos($0.element.wpm, yMax: yMax, plotH: plotH))
         }
@@ -360,7 +434,7 @@ private struct ResultCurveChart: View {
             ctx.fill(
                 areaPath,
                 with: .linearGradient(
-                    Gradient(colors: [accent.opacity(0.26), accent.opacity(0.0)]),
+                    Gradient(colors: [palette.amber.opacity(palette.isDark ? 0.16 : 0.14), palette.amber.opacity(0.0)]),
                     startPoint: CGPoint(x: 0, y: padTop),
                     endPoint: CGPoint(x: 0, y: padTop + plotH)
                 )
@@ -369,11 +443,11 @@ private struct ResultCurveChart: View {
 
         ctx.stroke(
             wpmPath,
-            with: .color(accent),
-            style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)
+            with: .color(palette.amber),
+            style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
         )
 
-        // Error cross markers
+        // Error cross markers in vermilion / terracotta
         for (idx, pt) in points.enumerated() where pt.errors > 0 {
             let p = CGPoint(x: xPos(idx, count: points.count, plotW: plotW), y: yPos(pt.wpm, yMax: yMax, plotH: plotH))
             var xMark = Path()
@@ -381,10 +455,10 @@ private struct ResultCurveChart: View {
             xMark.addLine(to: CGPoint(x: p.x + 3.5, y: p.y + 3.5))
             xMark.move(to: CGPoint(x: p.x + 3.5, y: p.y - 3.5))
             xMark.addLine(to: CGPoint(x: p.x - 3.5, y: p.y + 3.5))
-            ctx.stroke(xMark, with: .color(errorColor), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+            ctx.stroke(xMark, with: .color(palette.terracotta), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
         }
 
-        // Hovered vertical hairline & luminous dot
+        // Hover crosshair
         if let hovered = hoveredSecond,
            let idx = points.firstIndex(where: { $0.second == hovered }) {
             let px = xPos(idx, count: points.count, plotW: plotW)
@@ -392,16 +466,16 @@ private struct ResultCurveChart: View {
             var guide = Path()
             guide.move(to: CGPoint(x: px, y: padTop))
             guide.addLine(to: CGPoint(x: px, y: padTop + plotH))
-            ctx.stroke(guide, with: .color(Color.white.opacity(0.22)), lineWidth: 1)
+            ctx.stroke(guide, with: .color(palette.hairlineStrong), lineWidth: 1)
 
             ctx.fill(
-                Path(ellipseIn: CGRect(x: px - 4.5, y: py - 4.5, width: 9, height: 9)),
-                with: .color(Color.white)
+                Path(ellipseIn: CGRect(x: px - 4, y: py - 4, width: 8, height: 8)),
+                with: .color(palette.surfaceElevated)
             )
             ctx.stroke(
-                Path(ellipseIn: CGRect(x: px - 4.5, y: py - 4.5, width: 9, height: 9)),
-                with: .color(accent),
-                lineWidth: 2
+                Path(ellipseIn: CGRect(x: px - 4, y: py - 4, width: 8, height: 8)),
+                with: .color(palette.amber),
+                lineWidth: 1.8
             )
         }
 
@@ -409,8 +483,8 @@ private struct ResultCurveChart: View {
         let tickStride = max(1, points.count / 6)
         for idx in stride(from: 0, to: points.count, by: tickStride) {
             let label = Text("\(points[idx].second)s")
-                .font(.system(size: 9.5))
-                .foregroundStyle(Color.white.opacity(0.34))
+                .font(.system(size: 9.5, design: .monospaced))
+                .foregroundStyle(palette.inkTertiary)
             ctx.draw(label, at: CGPoint(x: xPos(idx, count: points.count, plotW: plotW), y: h - 7), anchor: .center)
         }
     }

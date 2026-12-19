@@ -1,9 +1,11 @@
 import AppKit
+import CadenceCore
 import SwiftUI
 
 struct TypingStageView: View {
     @Bindable var vm: TypingViewModel
-    @State private var caretPulseOn = true
+    let palette: StudioPalette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct LaidOutWord: Identifiable {
         let id: Int
@@ -27,21 +29,44 @@ struct TypingStageView: View {
         return ("M" as NSString).size(withAttributes: [.font: nsFont]).width
     }
 
+    private var animateMotion: Bool {
+        vm.subtleMotionEnabled && !reduceMotion
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Monkeytype-inspired Floating Liquid Glass Config Bar
-            configBar
-                .opacity(vm.isTypingChromeDimmed ? 0.08 : 1.0)
+            // Top Studio Mode & Configuration Bar (fades calmly while typing)
+            topControlStrip
+                .padding(.horizontal, 36)
+                .padding(.top, 42)
+                .opacity(vm.isTypingChromeDimmed ? 0.12 : 1.0)
                 .allowsHitTesting(!vm.isTypingChromeDimmed)
-                .animation(.easeInOut(duration: 0.35), value: vm.isTypingChromeDimmed)
+                .animation(.easeOut(duration: 0.28), value: vm.isTypingChromeDimmed)
 
-            Spacer(minLength: 26)
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(height: 0.75)
+                .padding(.horizontal, 36)
+                .padding(.top, 16)
+                .opacity(vm.isTypingChromeDimmed ? 0.22 : 1.0)
 
-            // Sculptural Liquid Glass Typing Deck
-            VStack(alignment: .leading, spacing: 14) {
-                // Top Live Progress Filament + Telemetry Strip
-                VStack(alignment: .leading, spacing: 10) {
-                    progressFilament
+            Spacer(minLength: 24)
+
+            // Center Borderless Drafting Typing Deck
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    DraftingRulerMeter(
+                        segments: [
+                            DraftingRulerMeter.Segment(
+                                id: "progress",
+                                fraction: vm.testProgress,
+                                color: vm.phase == .running ? palette.amber : palette.hairlineStrong
+                            )
+                        ],
+                        palette: palette,
+                        tickCount: 56
+                    )
+
                     telemetryHeader
                 }
 
@@ -51,188 +76,47 @@ struct TypingStageView: View {
                     wordStreamCanvas
                 }
 
-                // Bottom Stage Footer: Quote author / Practice indicator + Instant Restart Orb
-                HStack(spacing: 12) {
-                    if let author = vm.currentQuoteAuthor {
-                        Text("— \(author)")
-                            .font(.system(size: 12.5, design: .serif))
-                            .italic()
-                            .foregroundStyle(vm.theme.untypedText.opacity(0.82))
-                    } else if vm.isMissedWordsPractice {
-                        HStack(spacing: 6) {
-                            Image(systemName: "target")
-                                .font(.system(size: 11))
-                            Text("Practicing missed words")
-                                .font(.system(size: 12, design: .serif))
-                                .italic()
-                        }
-                        .foregroundStyle(vm.theme.secondaryAccent)
-                    } else if vm.mode == .zen {
-                        Text("Free-flow Zen · press ⇧Return or ESC to finish")
-                            .font(.system(size: 11.5, design: .serif))
-                            .italic()
-                            .foregroundStyle(vm.theme.untypedText.opacity(0.68))
-                    } else {
-                        HStack(spacing: 12) {
-                            keyHint(key: "Tab", label: "restart")
-                            keyHint(key: "⌥⌫", label: "clear word")
-                        }
-                        .opacity(vm.isTypingChromeDimmed ? 0.16 : 0.62)
-                    }
+                Rectangle()
+                    .fill(palette.hairline)
+                    .frame(height: 0.75)
+                    .opacity(vm.isTypingChromeDimmed ? 0.28 : 0.85)
 
-                    Spacer()
-
-                    Button {
-                        vm.restartTest()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 11, weight: .medium))
-                            Text("Restart")
-                                .font(.system(size: 11, weight: .medium))
-                        }
-                        .foregroundStyle(Color.white.opacity(0.72))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5.5)
-                        .liquidGlass(in: Capsule(), tint: vm.theme.accent, fillOpacity: 0.14)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Restart Test (Tab)")
-                    .opacity(vm.isTypingChromeDimmed ? 0.20 : 1.0)
-                }
+                stageFooter
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: 850)
+            .frame(maxWidth: 820)
+            .padding(.horizontal, 36)
 
-            Spacer(minLength: 26)
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.72).repeatForever(autoreverses: true)) {
-                caretPulseOn.toggle()
-            }
+            Spacer(minLength: 32)
         }
     }
 
-    // MARK: - Luminous Horological Progress Filament
+    // MARK: - Flat Hairline Top Control Strip
 
-    private var progressFilament: some View {
-        GeometryReader { geo in
-            let w = max(1, geo.size.width)
-            let p = CGFloat(vm.testProgress)
-            let fillW = w * p
-
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(height: 2.2)
-
-                if p > 0.002 {
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    vm.theme.secondaryAccent.opacity(0.65),
-                                    vm.theme.accent,
-                                    Color.white.opacity(0.95)
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: fillW, height: 2.2)
-                        .shadow(color: vm.theme.accent.opacity(0.85), radius: 6)
-
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 5, height: 5)
-                        .shadow(color: vm.theme.accent, radius: 5)
-                        .offset(x: max(0, fillW - 2.5))
-                }
-            }
-            .animation(.easeOut(duration: 0.14), value: vm.testProgress)
-        }
-        .frame(height: 5)
-    }
-
-    // MARK: - Config Bar
-
-    private var configBar: some View {
-        HStack(spacing: 10) {
-            if vm.mode == .time || vm.mode == .words {
-                HStack(spacing: 4) {
-                    modifierPill(icon: "at", label: "punct", active: vm.includePunctuation) {
-                        vm.includePunctuation.toggle()
-                    }
-                    modifierPill(icon: "number", label: "nums", active: vm.includeNumbers) {
-                        vm.includeNumbers.toggle()
-                    }
-                    modifierPill(icon: "textformat", label: "caps", active: vm.allowCapitals) {
-                        vm.allowCapitals.toggle()
-                    }
-                    .help("Toggle Capital Letters (Off = lowercase only)")
-                }
-                barDivider
-            } else if vm.mode == .quote {
-                HStack(spacing: 4) {
-                    modifierPill(icon: "textformat", label: "caps", active: vm.allowCapitals) {
-                        vm.allowCapitals.toggle()
-                    }
-                    .help("Toggle Capital Letters (Off = lowercase only)")
-                }
-                barDivider
-            }
-
-            // Primary Test Modes
-            HStack(spacing: 3) {
-                ForEach(TestMode.allCases) { m in
-                    let active = vm.mode == m
-                    Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
-                            vm.mode = m
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: m.icon)
-                                .font(.system(size: 10.5, weight: .medium))
-                            Text(m.title)
-                                .font(.system(size: 12, weight: active ? .semibold : .regular))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
-                        .foregroundStyle(active ? vm.theme.accent : Color.white.opacity(0.54))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5.5)
-                        .background(
-                            Capsule().fill(active ? vm.theme.accent.opacity(0.18) : .clear)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+    private var topControlStrip: some View {
+        HStack(spacing: 12) {
+            StudioSegmentedControl(
+                items: TestMode.allCases,
+                selection: $vm.mode,
+                title: { $0.title },
+                palette: palette,
+                compact: true
+            )
 
             if vm.mode == .time {
-                barDivider
-                HStack(spacing: 2) {
-                    ForEach([15, 30, 60, 120], id: \.self) { secs in
-                        subValuePill("\(secs)s", active: vm.timeLimit == secs) {
-                            vm.timeLimit = secs
-                        }
-                    }
-                }
+                joinedSubValues(
+                    values: [15, 30, 60, 120],
+                    selected: vm.timeLimit,
+                    label: { "\($0)s" }
+                ) { vm.timeLimit = $0 }
             } else if vm.mode == .words {
-                barDivider
-                HStack(spacing: 2) {
-                    ForEach([10, 25, 50, 100], id: \.self) { count in
-                        subValuePill("\(count)", active: vm.wordLimit == count) {
-                            vm.wordLimit = count
-                        }
-                    }
-                }
+                joinedSubValues(
+                    values: [10, 25, 50, 100],
+                    selected: vm.wordLimit,
+                    label: { "\($0)" }
+                ) { vm.wordLimit = $0 }
             }
 
             if vm.mode == .time || vm.mode == .words {
-                barDivider
                 Button {
                     let all = WordSet.allCases
                     if let idx = all.firstIndex(of: vm.wordSet) {
@@ -240,67 +124,111 @@ struct TypingStageView: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: vm.wordSet == .code ? "chevron.left.forwardslash.chevron.right" : "globe")
+                        Image(systemName: vm.wordSet == .code ? "chevron.left.forwardslash.chevron.right" : "text.book.closed")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(vm.theme.accent.opacity(0.85))
+                            .foregroundStyle(palette.amber)
                         Text(vm.wordSet.title)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.76))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(palette.inkPrimary)
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.06)))
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(palette.surfaceSubtle)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
+                            )
+                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StudioTactileButtonStyle())
                 .help("Cycle word bank: English · Extended · Code")
             }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .liquidGlass(in: Capsule(), tint: vm.theme.accent, fillOpacity: 0.26)
-    }
 
-    private var barDivider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.12))
-            .frame(width: 1, height: 14)
-    }
+            Spacer(minLength: 8)
 
-    private func modifierPill(icon: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
-                Text(label)
-                    .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+            // Modifier toggles (punct / nums / caps)
+            if vm.mode == .time || vm.mode == .words || vm.mode == .quote {
+                HStack(spacing: 5) {
+                    if vm.mode != .quote {
+                        modifierStamp("@ punct", active: vm.includePunctuation) {
+                            vm.includePunctuation.toggle()
+                        }
+                        modifierStamp("# nums", active: vm.includeNumbers) {
+                            vm.includeNumbers.toggle()
+                        }
+                    }
+                    modifierStamp("Aa caps", active: vm.allowCapitals) {
+                        vm.allowCapitals.toggle()
+                    }
+                    .help("Toggle Capital Letters (Off = lowercase only)")
+                }
             }
-            .foregroundStyle(active ? vm.theme.accent : Color.white.opacity(0.48))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(active ? vm.theme.accent.opacity(0.16) : .clear))
         }
-        .buttonStyle(.plain)
     }
 
-    private func subValuePill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+    private func joinedSubValues(
+        values: [Int],
+        selected: Int,
+        label: @escaping (Int) -> String,
+        onSelect: @escaping (Int) -> Void
+    ) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(values.enumerated()), id: \.element) { idx, val in
+                let active = selected == val
+                Button {
+                    onSelect(val)
+                } label: {
+                    Text(label(val))
+                        .font(.system(size: 10.5, weight: active ? .semibold : .regular, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(active ? palette.inkPrimary : palette.inkTertiary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(active ? palette.surfaceHover : Color.clear)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if idx < values.count - 1 {
+                    Rectangle()
+                        .fill(palette.hairline)
+                        .frame(width: 0.75, height: 14)
+                }
+            }
+        }
+        .background(palette.surfaceSubtle)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(palette.hairline, lineWidth: 0.75)
+        )
+    }
+
+    private func modifierStamp(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: active ? .semibold : .regular))
-                .monospacedDigit()
-                .foregroundStyle(active ? vm.theme.accent : Color.white.opacity(0.48))
+            Text(label)
+                .font(.system(size: 10, weight: active ? .semibold : .regular, design: .monospaced))
+                .foregroundStyle(active ? palette.amber : palette.inkTertiary)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(active ? vm.theme.accent.opacity(0.16) : .clear))
+                .padding(.vertical, 4.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(active ? palette.amber.opacity(0.10) : Color.clear)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(active ? palette.amber.opacity(0.45) : palette.hairline, lineWidth: 0.75)
+                        )
+                )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StudioTactileButtonStyle())
     }
 
-    // MARK: - Live Telemetry Header
+    // MARK: - Editorial Telemetry Header
 
     private var telemetryHeader: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .firstTextBaseline, spacing: 18) {
             Group {
                 switch vm.mode {
                 case .time:
@@ -311,47 +239,46 @@ struct TypingStageView: View {
                     Text("\(vm.words.count + (vm.currentInput.isEmpty ? 0 : 1))w")
                 }
             }
-            .font(.system(size: 28, weight: .ultraLight))
+            .font(.system(size: 32, weight: .regular, design: .serif))
             .monospacedDigit()
-            .foregroundStyle(vm.theme.accent)
-            .shadow(color: vm.theme.accent.opacity(vm.phase == .running ? 0.45 : 0.0), radius: 10)
-            .contentTransition(.numericText())
-            .opacity(vm.phase == .running ? 1.0 : 0.44)
+            .foregroundStyle(vm.phase == .running ? palette.amber : palette.inkSecondary)
+            .studioNumericRoll(value: vm.remainingSeconds + vm.completedWordsCount, enabled: animateMotion)
 
             if vm.showLiveWPM && vm.phase == .running {
-                HStack(spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(Int(vm.liveWPM.rounded()))")
-                            .font(.system(size: 18, weight: .light))
+                            .font(.system(size: 19, weight: .regular, design: .serif))
                             .monospacedDigit()
-                            .foregroundStyle(Color.white.opacity(0.88))
+                            .foregroundStyle(palette.inkPrimary)
+                            .studioNumericRoll(value: Int(vm.liveWPM.rounded()), enabled: animateMotion)
                         Text("wpm")
-                            .font(.system(size: 11, design: .serif))
+                            .font(.system(size: 11.5, design: .serif))
                             .italic()
-                            .foregroundStyle(Color.white.opacity(0.44))
+                            .foregroundStyle(palette.inkSecondary)
                     }
 
                     if !vm.blindMode {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(Int(vm.liveAccuracy.rounded()))%")
-                                .font(.system(size: 16, weight: .light))
+                                .font(.system(size: 15, weight: .medium, design: .monospaced))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.white.opacity(0.64))
+                                .foregroundStyle(palette.inkSecondary)
                             Text("acc")
                                 .font(.system(size: 11, design: .serif))
                                 .italic()
-                                .foregroundStyle(Color.white.opacity(0.38))
+                                .foregroundStyle(palette.inkTertiary)
                         }
                     }
 
-                    // Mini 5-Bar Live Cadence Rhythm Pulse
+                    // Event-driven 5-bar ink cadence indicator (zero continuous timer)
                     HStack(spacing: 2.5) {
                         ForEach(0..<5, id: \.self) { idx in
                             let base: CGFloat = [4, 7, 10, 7, 4][idx]
-                            let boost = CGFloat(vm.keystrokePulse) * [4, 6, 8, 5, 3][idx]
-                            Capsule()
-                                .fill(vm.theme.accent.opacity(0.75))
-                                .frame(width: 2.2, height: base + boost)
+                            let boost = CGFloat(vm.keystrokePulse) * [3, 5, 7, 4, 3][idx]
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(palette.amber.opacity(0.82))
+                                .frame(width: 2, height: base + boost)
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: vm.keystrokePulse)
@@ -361,69 +288,78 @@ struct TypingStageView: View {
                 Text("Start typing to enter cadence…")
                     .font(.system(size: 13.5, design: .serif))
                     .italic()
-                    .foregroundStyle(Color.white.opacity(0.38))
+                    .foregroundStyle(palette.inkTertiary)
             }
 
             Spacer()
 
-            // Ghost Pace Caret Live Delta / Quick Cycle Pill
+            // Ghost Pace Caret Pill
             if vm.mode != .zen {
                 if let paceWPM = vm.effectivePaceWPM, vm.phase == .running {
                     let delta = Int((vm.liveWPM - paceWPM).rounded())
                     HStack(spacing: 6) {
-                        Image(systemName: "gauge.with.needle")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(vm.theme.secondaryAccent)
+                        Circle()
+                            .fill(palette.slate)
+                            .frame(width: 5.5, height: 5.5)
                         Text(vm.paceLabel)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .monospacedDigit()
-                            .foregroundStyle(Color.white.opacity(0.54))
+                            .foregroundStyle(palette.inkSecondary)
                         Text(delta >= 0 ? "+\(delta)" : "\(delta)")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
-                            .foregroundStyle(delta >= 0 ? vm.theme.accent : vm.theme.secondaryAccent)
+                            .foregroundStyle(delta >= 0 ? palette.sage : palette.amber)
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(Capsule().fill(vm.theme.secondaryAccent.opacity(0.11)))
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(palette.surfaceSubtle)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
+                            )
+                    )
                 } else {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.16)) {
+                        withAnimation(.easeOut(duration: 0.14)) {
                             vm.cyclePaceCaretMode()
                         }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "gauge.with.needle")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(vm.paceCaretMode == .off ? Color.white.opacity(0.36) : vm.theme.secondaryAccent)
-                            Text(vm.paceCaretMode == .off ? "Pace Off" : "Pace · \(vm.paceLabel)")
-                                .font(.system(size: 11, weight: .medium))
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(vm.paceCaretMode == .off ? palette.inkTertiary.opacity(0.45) : palette.slate)
+                                .frame(width: 5.5, height: 5.5)
+                            Text(vm.paceCaretMode == .off ? "PACE · OFF" : "PACE · \(vm.paceLabel)")
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .tracking(0.5)
                                 .monospacedDigit()
-                                .foregroundStyle(vm.paceCaretMode == .off ? Color.white.opacity(0.40) : Color.white.opacity(0.64))
+                                .foregroundStyle(vm.paceCaretMode == .off ? palette.inkTertiary : palette.inkSecondary)
                         }
                         .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 4.5)
                         .background(
-                            Capsule().fill(
-                                vm.paceCaretMode == .off
-                                    ? Color.white.opacity(0.045)
-                                    : vm.theme.secondaryAccent.opacity(0.11)
-                            )
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(palette.surfaceSubtle)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                                )
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(StudioTactileButtonStyle())
                     .help("Click to cycle Ghost Pace Caret (PB · Avg · Custom · Off)")
                 }
             }
         }
-        .frame(height: 32)
+        .frame(height: 36)
     }
 
-    // MARK: - 3-Line Feathered Word Stream Canvas with Caret Spotlight Halo
+    // MARK: - 3-Line Borderless Word Stream Canvas (0% Idle CPU)
 
     private var wordStreamCanvas: some View {
         let lineH = vm.fontScale.lineHeight
-        let viewportHeight = lineH * 3.0 + 12
+        let viewportHeight = lineH * 3.0
 
         return GeometryReader { geo in
             let availWidth = max(240, geo.size.width)
@@ -433,86 +369,84 @@ struct TypingStageView: View {
             let yShift = -CGFloat(topVisibleLine) * lineH
 
             ZStack(alignment: .topLeading) {
-                // Soft luminous ambient spotlight gliding behind the caret
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                vm.theme.accent.opacity(0.18 + vm.keystrokePulse * 0.10),
-                                vm.theme.accent.opacity(0.0)
-                            ],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: 34
-                        )
-                    )
-                    .frame(width: 68, height: 68)
-                    .position(x: layout.caret.x, y: layout.caret.y + lineH / 2.0)
-                    .animation(
-                        vm.smoothCaret ? .spring(response: 0.18, dampingFraction: 0.86) : nil,
-                        value: layout.caret
-                    )
-                    .allowsHitTesting(false)
-
-                // Visible words window
-                ForEach(layout.words.filter { $0.lineIndex >= max(0, topVisibleLine - 1) && $0.lineIndex <= topVisibleLine + 4 }) { item in
+                ForEach(layout.words.filter { $0.lineIndex >= topVisibleLine && $0.lineIndex <= topVisibleLine + 2 }) { item in
                     wordView(index: item.id, target: item.text)
-                        .position(
-                            x: item.xOrigin + wordRenderWidth(index: item.id, target: item.text) / 2.0,
-                            y: CGFloat(item.lineIndex) * lineH + lineH / 2.0
+                        .offset(
+                            x: item.xOrigin,
+                            y: CGFloat(item.lineIndex) * lineH + (lineH - vm.fontScale.pointSize * 1.2) * 0.5
                         )
                 }
 
-                // Silky 60fps Ghost Pace Caret (races PB, Avg, or Custom target WPM)
-                if let paceWPM = vm.effectivePaceWPM {
-                    TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: vm.phase != .running)) { timeline in
-                        let liveElapsed: Double = {
-                            if vm.phase == .running, let start = vm.testStartDate {
-                                return max(0, timeline.date.timeIntervalSince(start))
-                            }
-                            return vm.elapsedSeconds
-                        }()
-                        if let ghost = computeGhostCaretPos(
-                            words: layout.words,
-                            elapsed: liveElapsed,
-                            paceWPM: paceWPM,
-                            lineHeight: lineH
-                        ), ghost.lineIndex >= max(0, topVisibleLine - 1),
-                           ghost.lineIndex <= topVisibleLine + 3 {
-                            ghostCaretView(lineHeight: lineH)
-                                .position(x: ghost.x, y: ghost.y + lineH / 2.0)
-                                .allowsHitTesting(false)
+                // 60fps Ghost Pace Caret — strictly mounted ONLY while test is actively running (0% idle CPU)
+                if vm.phase == .running, let paceWPM = vm.effectivePaceWPM {
+                    if animateMotion {
+                        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                            let liveElapsed: Double = {
+                                if let start = vm.testStartDate {
+                                    return max(0, timeline.date.timeIntervalSince(start))
+                                }
+                                return vm.elapsedSeconds
+                            }()
+                            ghostCaretOverlay(
+                                words: layout.words,
+                                elapsed: liveElapsed,
+                                paceWPM: paceWPM,
+                                lineHeight: lineH,
+                                topVisibleLine: topVisibleLine
+                            )
                         }
+                    } else {
+                        ghostCaretOverlay(
+                            words: layout.words,
+                            elapsed: vm.elapsedSeconds,
+                            paceWPM: paceWPM,
+                            lineHeight: lineH,
+                            topVisibleLine: topVisibleLine
+                        )
                     }
                 }
 
-                // Smooth Gliding Horological Caret
+                // Crisp Drafting Caret (zero idle animation timer)
                 caretView(lineHeight: lineH)
-                    .position(
+                    .offset(
                         x: layout.caret.x,
-                        y: layout.caret.y + lineH / 2.0
+                        y: layout.caret.y + (lineH - vm.fontScale.pointSize * 1.18) * 0.5
                     )
                     .animation(
-                        vm.smoothCaret ? .spring(response: 0.13, dampingFraction: 0.86) : nil,
+                        (vm.smoothCaret && animateMotion) ? .spring(response: 0.13, dampingFraction: 0.86) : nil,
                         value: layout.caret
                     )
             }
             .offset(y: yShift)
-            .animation(.spring(response: 0.28, dampingFraction: 0.86), value: topVisibleLine)
+            .animation(animateMotion ? .spring(response: 0.24, dampingFraction: 0.88) : nil, value: topVisibleLine)
         }
         .frame(height: viewportHeight)
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .white, location: 0.06),
-                    .init(color: .white, location: 0.92),
-                    .init(color: .clear, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func ghostCaretOverlay(
+        words: [LaidOutWord],
+        elapsed: Double,
+        paceWPM: Double,
+        lineHeight: CGFloat,
+        topVisibleLine: Int
+    ) -> some View {
+        if let ghost = computeGhostCaretPos(
+            words: words,
+            elapsed: elapsed,
+            paceWPM: paceWPM,
+            lineHeight: lineHeight
+        ),
+           ghost.lineIndex >= max(0, topVisibleLine - 1),
+           ghost.lineIndex <= topVisibleLine + 3 {
+            ghostCaretView(lineHeight: lineHeight)
+                .offset(
+                    x: ghost.x,
+                    y: ghost.y + (lineHeight - vm.fontScale.pointSize * 1.18) * 0.5
+                )
+                .allowsHitTesting(false)
+        }
     }
 
     private func computeWordLayout(availableWidth: CGFloat) -> (words: [LaidOutWord], caret: CaretPos) {
@@ -546,12 +480,7 @@ struct TypingStageView: View {
                 caretLine = curLine
                 caretY = CGFloat(curLine) * lineH
                 let offsetChars = CGFloat(typed.count)
-                switch vm.caretStyle {
-                case .line:
-                    caretX = curX + offsetChars * cw + 1
-                case .block, .underline:
-                    caretX = curX + offsetChars * cw + cw / 2.0
-                }
+                caretX = curX + offsetChars * cw
             }
 
             curX += wWidth + spaceW
@@ -573,17 +502,11 @@ struct TypingStageView: View {
 
         for item in words {
             let wordLen = Double(item.text.count)
-            let slotLen = wordLen + 1.0 // word + trailing space
+            let slotLen = wordLen + 1.0
             if remaining <= slotLen {
                 let clampedOffset = min(wordLen + 0.65, remaining)
-                let baseX: CGFloat = switch vm.caretStyle {
-                case .line:
-                    item.xOrigin + CGFloat(clampedOffset) * cw + 1
-                case .block, .underline:
-                    item.xOrigin + CGFloat(clampedOffset) * cw + cw / 2.0
-                }
                 return CaretPos(
-                    x: baseX,
+                    x: item.xOrigin + CGFloat(clampedOffset) * cw,
                     y: CGFloat(item.lineIndex) * lineHeight,
                     lineIndex: item.lineIndex
                 )
@@ -592,7 +515,7 @@ struct TypingStageView: View {
         }
 
         if let last = words.last {
-            let endX = last.xOrigin + CGFloat(last.text.count) * cw + 1
+            let endX = last.xOrigin + CGFloat(last.text.count) * cw
             return CaretPos(x: endX, y: CGFloat(last.lineIndex) * lineHeight, lineIndex: last.lineIndex)
         }
         return nil
@@ -600,39 +523,28 @@ struct TypingStageView: View {
 
     @ViewBuilder
     private func ghostCaretView(lineHeight: CGFloat) -> some View {
-        let baseOpacity = vm.phase == .running ? 0.62 : 0.34
         switch vm.caretStyle {
         case .line:
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
-                    .fill(vm.theme.secondaryAccent)
-                    .frame(width: 2.2, height: vm.fontScale.pointSize * 1.14)
-                    .shadow(color: vm.theme.secondaryAccent.opacity(0.65), radius: 5)
+            VStack(spacing: 1) {
                 Circle()
-                    .fill(vm.theme.secondaryAccent)
+                    .fill(palette.slate)
                     .frame(width: 4.5, height: 4.5)
-                    .offset(y: -3.5)
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(palette.slate.opacity(0.75))
+                    .frame(width: 2.0, height: vm.fontScale.pointSize * 1.12)
             }
-            .opacity(baseOpacity)
+            .offset(x: -1.5, y: -4.5)
         case .block:
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(vm.theme.secondaryAccent.opacity(0.78), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(vm.theme.secondaryAccent.opacity(0.12)))
-                .frame(width: charWidth, height: vm.fontScale.pointSize * 1.14)
-                .opacity(baseOpacity)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(palette.slate.opacity(0.80), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(palette.slate.opacity(0.10)))
+                .frame(width: charWidth, height: vm.fontScale.pointSize * 1.16)
         case .underline:
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(vm.theme.secondaryAccent)
-                .frame(width: charWidth, height: 2.4)
-                .offset(y: vm.fontScale.pointSize * 0.62)
-                .shadow(color: vm.theme.secondaryAccent.opacity(0.65), radius: 4)
-                .opacity(baseOpacity)
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(palette.slate.opacity(0.82))
+                .frame(width: charWidth, height: 2.2)
+                .offset(y: vm.fontScale.pointSize * 1.12)
         }
-    }
-
-    private func wordRenderWidth(index: Int, target: String) -> CGFloat {
-        let typed = index == vm.currentWordIndex ? vm.currentInput : (index < vm.typedWords.count ? vm.typedWords[index] : "")
-        return CGFloat(max(target.count, typed.count)) * charWidth
     }
 
     @ViewBuilder
@@ -650,30 +562,29 @@ struct TypingStageView: View {
                 let isCorrectChar = isTyped && (vm.blindMode || typedChars[cIdx] == ch)
                 let color: Color = {
                     if isTyped {
-                        return isCorrectChar ? vm.theme.correctText : vm.theme.errorColor
+                        return isCorrectChar ? palette.inkPrimary : palette.terracotta
                     }
-                    return isCurrent ? vm.theme.untypedText.opacity(1.0) : vm.theme.untypedText.opacity(0.76)
+                    return isCurrent ? palette.inkSecondary : palette.inkTertiary
                 }()
 
                 Text(String(ch))
                     .font(monoFont)
                     .foregroundStyle(color)
-                    .shadow(color: (isTyped && !isCorrectChar) ? vm.theme.errorColor.opacity(0.5) : .clear, radius: 4)
             }
 
             if typedChars.count > targetChars.count && !vm.blindMode {
                 ForEach(targetChars.count..<typedChars.count, id: \.self) { eIdx in
                     Text(String(typedChars[eIdx]))
                         .font(monoFont)
-                        .foregroundStyle(vm.theme.errorColor.opacity(0.84))
+                        .foregroundStyle(palette.terracotta.opacity(0.82))
                 }
             }
         }
         .overlay(alignment: .bottom) {
             if isPastWithError {
-                Capsule()
-                    .fill(vm.theme.errorColor.opacity(0.72))
-                    .frame(height: 1.6)
+                Rectangle()
+                    .fill(palette.terracotta.opacity(0.80))
+                    .frame(height: 1.5)
                     .offset(y: 2)
             }
         }
@@ -681,37 +592,25 @@ struct TypingStageView: View {
 
     @ViewBuilder
     private func caretView(lineHeight: CGFloat) -> some View {
-        let opacity = vm.phase == .ready ? (caretPulseOn ? 0.96 : 0.25) : 0.98
         switch vm.caretStyle {
         case .line:
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.white, vm.theme.accent],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: 2.6, height: vm.fontScale.pointSize * 1.18)
-                .shadow(color: vm.theme.accent.opacity(0.95), radius: 7)
-                .opacity(opacity)
+            RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                .fill(palette.amber)
+                .frame(width: 2.4, height: vm.fontScale.pointSize * 1.18)
+                .offset(x: -1.0)
         case .block:
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(vm.theme.accent.opacity(0.28))
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(palette.amber.opacity(0.20))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(vm.theme.accent.opacity(0.88), lineWidth: 1.2)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(palette.amber, lineWidth: 1.2)
                 )
                 .frame(width: charWidth, height: vm.fontScale.pointSize * 1.18)
-                .shadow(color: vm.theme.accent.opacity(0.5), radius: 6)
-                .opacity(opacity)
         case .underline:
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(vm.theme.accent)
-                .frame(width: charWidth, height: 2.8)
-                .offset(y: vm.fontScale.pointSize * 0.62)
-                .shadow(color: vm.theme.accent.opacity(0.9), radius: 5)
-                .opacity(opacity)
+            RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                .fill(palette.amber)
+                .frame(width: charWidth, height: 2.6)
+                .offset(y: vm.fontScale.pointSize * 1.12)
         }
     }
 
@@ -724,10 +623,10 @@ struct TypingStageView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text(fullText)
                         .font(monoFont)
-                        .foregroundStyle(vm.theme.correctText)
+                        .foregroundStyle(palette.inkPrimary)
                      + Text("▏")
                         .font(monoFont)
-                        .foregroundStyle(vm.theme.accent.opacity(vm.phase == .ready ? (caretPulseOn ? 0.95 : 0.25) : 0.98)))
+                        .foregroundStyle(palette.amber))
                         .lineSpacing(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 8)
@@ -737,18 +636,6 @@ struct TypingStageView: View {
                 }
             }
             .frame(height: vm.fontScale.lineHeight * 3.0 + 12)
-            .mask(
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .white, location: 0.06),
-                        .init(color: .white, location: 0.88),
-                        .init(color: .clear, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
             .onChange(of: fullText) { _, _ in
                 withAnimation(.easeOut(duration: 0.16)) {
                     proxy.scrollTo("zen-end", anchor: .bottom)
@@ -757,20 +644,84 @@ struct TypingStageView: View {
         }
     }
 
+    // MARK: - Stage Footer
+
+    private var stageFooter: some View {
+        HStack(spacing: 12) {
+            if let author = vm.currentQuoteAuthor {
+                Text("— \(author)")
+                    .font(.system(size: 13, design: .serif))
+                    .italic()
+                    .foregroundStyle(palette.inkSecondary)
+            } else if vm.isMissedWordsPractice {
+                HStack(spacing: 6) {
+                    StudioStampBadge(text: "DRILL", tint: palette.amber)
+                    Text("Practicing missed words")
+                        .font(.system(size: 12.5, design: .serif))
+                        .italic()
+                        .foregroundStyle(palette.inkSecondary)
+                }
+            } else if vm.mode == .zen {
+                Text("Free-flow Zen · press ⇧Return or Esc to finish")
+                    .font(.system(size: 12, design: .serif))
+                    .italic()
+                    .foregroundStyle(palette.inkTertiary)
+            } else {
+                HStack(spacing: 14) {
+                    keyHint(key: "Tab", label: "restart")
+                    keyHint(key: "⌥⌫", label: "clear word")
+                    keyHint(key: "⌘K", label: "commands")
+                }
+                .opacity(vm.isTypingChromeDimmed ? 0.20 : 1.0)
+            }
+
+            Spacer()
+
+            Button {
+                vm.restartTest()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 10.5, weight: .medium))
+                    Text("Restart")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .foregroundStyle(palette.inkSecondary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(palette.surfaceSubtle)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(palette.hairlineStrong, lineWidth: 0.8)
+                        )
+                )
+            }
+            .buttonStyle(StudioTactileButtonStyle())
+            .help("Restart Test (Tab)")
+            .opacity(vm.isTypingChromeDimmed ? 0.24 : 1.0)
+        }
+    }
+
     private func keyHint(key: String, label: String) -> some View {
         HStack(spacing: 5) {
             Text(key)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.80))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.inkSecondary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2.5)
                 .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.white.opacity(0.09))
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(palette.surfaceSubtle)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.75)
+                        )
                 )
             Text(label)
                 .font(.system(size: 11))
-                .foregroundStyle(Color.white.opacity(0.50))
+                .foregroundStyle(palette.inkTertiary)
         }
     }
 }

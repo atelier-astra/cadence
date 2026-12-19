@@ -1,4 +1,5 @@
 import AppKit
+import CadenceCore
 import Foundation
 import Observation
 import SwiftUI
@@ -12,20 +13,66 @@ enum TestPhase: Equatable, Sendable {
 @Observable
 @MainActor
 final class TypingViewModel {
-    // Navigation & Chrome
+    private static let sidebarCollapsedDefaultsKey = "cadence.sidebarCollapsed"
+
+    // Capture Isolation (prevents --export-screenshots from mutating user config)
+    let isCaptureMode: Bool
+
+    // Navigation & Studio Chrome
     var selectedTab: CadenceTab = .type {
         didSet {
             if selectedTab != .type && phase == .running {
                 restartTest()
             }
+            if selectedTab != .history {
+                inspectedHistoryRecord = nil
+            }
+        }
+    }
+    var isShowingSettings: Bool = false {
+        didSet {
+            if isShowingSettings && phase == .running {
+                restartTest()
+            }
+        }
+    }
+    var isShowingCommandPalette: Bool = false
+    var isShowingOnboarding: Bool = false
+    var isSidebarCollapsed: Bool = true {
+        didSet {
+            guard !isCaptureMode else { return }
+            UserDefaults.standard.set(isSidebarCollapsed, forKey: Self.sidebarCollapsedDefaultsKey)
         }
     }
     var isTypingChromeDimmed: Bool = false
 
-    // Preferences
-    var themeID: CadenceThemeID = .kyotoSlate {
+    // Status Toast + Reversible ⌘Z Undo
+    var statusBanner: String?
+    private var undoClearedHistoryBackup: [TestResultRecord]?
+    private var bannerDismissTask: Task<Void, Never>?
+
+    var canUndoClearHistory: Bool {
+        undoClearedHistoryBackup != nil
+    }
+
+    // Surface & Motion Preferences (Canonical Atelier Astra defaults)
+    var surfaceMode: StudioSurfaceMode = .system {
         didSet { persistPreferences() }
     }
+    var isTranslucentGlass: Bool = true {
+        didSet { persistPreferences() }
+    }
+    var translucencyLevel: Double = 1.0 {
+        didSet { persistPreferences() }
+    }
+    var subtleMotionEnabled: Bool = true {
+        didSet { persistPreferences() }
+    }
+    var hasCompletedOnboarding: Bool = false {
+        didSet { persistPreferences() }
+    }
+
+    // Typing Studio Preferences
     var mode: TestMode = .time {
         didSet {
             persistPreferences()
@@ -101,15 +148,6 @@ final class TypingViewModel {
     var fontScale: FontScalePreset = .classic {
         didSet { persistPreferences() }
     }
-    var isTranslucentGlass: Bool = false {
-        didSet { persistPreferences() }
-    }
-    var backdropOpacity: Double = 0.48 {
-        didSet { persistPreferences() }
-    }
-    var desktopBlurEnabled: Bool = true {
-        didSet { persistPreferences() }
-    }
     var showLiveWPM: Bool = true {
         didSet { persistPreferences() }
     }
@@ -149,15 +187,13 @@ final class TypingViewModel {
 
     // Results & History
     var lastResult: TestResultRecord?
+    var inspectedHistoryRecord: TestResultRecord?
     var history: [TestResultRecord] = []
 
     // Internals
     private let audio = MechanicalSoundEngine()
-    private let persistence = CadencePersistence()
-
-    var theme: CadenceTheme {
-        CadenceTheme.forID(themeID)
-    }
+    private let persistence: CadencePersistence
+    private var isBootstrapping = true
 
     var remainingSeconds: Int {
         max(0, timeLimit - Int(elapsedSeconds.rounded(.down)))
@@ -220,27 +256,27 @@ final class TypingViewModel {
     }
 
     var paceLabel: String {
-        guard let wpm = effectivePaceWPM else { return "Off" }
+        guard let wpm = effectivePaceWPM else { return "OFF" }
         let rounded = Int(wpm.rounded())
         switch paceCaretMode {
-        case .off: return "Off"
-        case .personalBest: return activePB != nil ? "PB \(rounded)" : "Target \(rounded)"
-        case .average: return averageWPM >= 15 ? "Avg \(rounded)" : "Target \(rounded)"
-        case .custom: return "\(rounded) wpm"
+        case .off: return "OFF"
+        case .personalBest: return activePB != nil ? "PB \(rounded)" : "TARGET \(rounded)"
+        case .average: return averageWPM >= 15 ? "AVG \(rounded)" : "TARGET \(rounded)"
+        case .custom: return "\(rounded) WPM"
         }
     }
 
-    func cyclePaceCaretMode() {
-        let all = PaceCaretMode.allCases
-        if let idx = all.firstIndex(of: paceCaretMode) {
-            paceCaretMode = all[(idx + 1) % all.count]
-        }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-    }
+    init(isCaptureMode: Bool = CommandLine.arguments.contains("--export-screenshots")) {
+        self.isCaptureMode = isCaptureMode
+        self.persistence = CadencePersistence(isCaptureIsolated: isCaptureMode)
 
-    init() {
         let prefs = persistence.loadPreferences()
-        self.themeID = prefs.themeID
+        self.surfaceMode = prefs.surfaceMode
+        self.isTranslucentGlass = prefs.isTranslucentGlass
+        self.translucencyLevel = prefs.translucencyLevel
+        self.subtleMotionEnabled = prefs.subtleMotionEnabled
+        self.hasCompletedOnboarding = prefs.hasCompletedOnboarding
+
         self.mode = prefs.mode
         self.timeLimit = prefs.timeLimit
         self.wordLimit = prefs.wordLimit
@@ -256,24 +292,89 @@ final class TypingViewModel {
         self.paceCaretMode = prefs.paceCaretMode
         self.paceTargetWPM = prefs.paceTargetWPM
         self.fontScale = prefs.fontScale
-        self.isTranslucentGlass = prefs.isTranslucentGlass
-        self.backdropOpacity = prefs.backdropOpacity
-        self.desktopBlurEnabled = prefs.desktopBlurEnabled
         self.showLiveWPM = prefs.showLiveWPM
         self.blindMode = prefs.blindMode
         self.stopOnError = prefs.stopOnError
+
         self.history = persistence.loadHistory()
+
+        if !isCaptureMode,
+           let savedCollapsed = UserDefaults.standard.object(forKey: Self.sidebarCollapsedDefaultsKey) as? Bool {
+            self.isSidebarCollapsed = savedCollapsed
+        } else {
+            // Canonical Atelier Astra default: compact 74pt collapsed icon rail
+            self.isSidebarCollapsed = true
+        }
+
+        self.isShowingOnboarding = !isCaptureMode && !prefs.hasCompletedOnboarding
+        self.isBootstrapping = false
 
         syncAudio()
         generateNewTest()
     }
 
+    // MARK: - Surface & Studio Actions
+
+    func toggleSurfaceMode(currentlyDark: Bool) {
+        surfaceMode = currentlyDark ? .paper : .blackboard
+    }
+
+    func toggleSidebar() {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            isSidebarCollapsed.toggle()
+        }
+    }
+
+    func toggleTranslucentGlass() {
+        withAnimation(.easeOut(duration: 0.18)) {
+            isTranslucentGlass.toggle()
+        }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    func completeOnboarding() {
+        hasCompletedOnboarding = true
+        isShowingOnboarding = false
+    }
+
+    func replayOnboarding() {
+        isShowingSettings = false
+        isShowingCommandPalette = false
+        isShowingOnboarding = true
+    }
+
+    func cyclePaceCaretMode() {
+        let all = PaceCaretMode.allCases
+        if let idx = all.firstIndex(of: paceCaretMode) {
+            paceCaretMode = all[(idx + 1) % all.count]
+        }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    func showBanner(_ message: String, undoHistory: [TestResultRecord]? = nil, duration: Double = 3.2) {
+        bannerDismissTask?.cancel()
+        statusBanner = message
+        undoClearedHistoryBackup = undoHistory
+        bannerDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(duration * 1000)))
+            guard !Task.isCancelled, let self else { return }
+            withAnimation(.easeOut(duration: 0.20)) {
+                self.statusBanner = nil
+                self.undoClearedHistoryBackup = nil
+            }
+        }
+    }
+
     // MARK: - Persistence & Audio
 
     private func persistPreferences() {
-        guard !CommandLine.arguments.contains("--export-screenshots") else { return }
+        guard !isBootstrapping, !isCaptureMode else { return }
         var prefs = CadencePreferences()
-        prefs.themeID = themeID
+        prefs.surfaceMode = surfaceMode
+        prefs.isTranslucentGlass = isTranslucentGlass
+        prefs.translucencyLevel = translucencyLevel
+        prefs.subtleMotionEnabled = subtleMotionEnabled
+        prefs.hasCompletedOnboarding = hasCompletedOnboarding
         prefs.mode = mode
         prefs.timeLimit = timeLimit
         prefs.wordLimit = wordLimit
@@ -289,9 +390,6 @@ final class TypingViewModel {
         prefs.paceCaretMode = paceCaretMode
         prefs.paceTargetWPM = paceTargetWPM
         prefs.fontScale = fontScale
-        prefs.isTranslucentGlass = isTranslucentGlass
-        prefs.backdropOpacity = backdropOpacity
-        prefs.desktopBlurEnabled = desktopBlurEnabled
         prefs.showLiveWPM = showLiveWPM
         prefs.blindMode = blindMode
         prefs.stopOnError = stopOnError
@@ -312,40 +410,9 @@ final class TypingViewModel {
         }
     }
 
-    func toggleTranslucentGlass() {
-        withAnimation(.easeInOut(duration: 0.28)) {
-            if isTranslucentGlass {
-                isTranslucentGlass = false
-            } else {
-                if backdropOpacity >= 0.99 {
-                    backdropOpacity = 0.45
-                }
-                isTranslucentGlass = true
-            }
-        }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-    }
-
-    func setBackdropOpacity(_ value: Double) {
-        let clamped = min(1.0, max(0.08, value))
-        backdropOpacity = clamped
-        if clamped < 0.99 && !isTranslucentGlass {
-            isTranslucentGlass = true
-        }
-    }
-
-    func applyOpacityPreset(opacity: Double, blur: Bool) {
-        withAnimation(.easeInOut(duration: 0.28)) {
-            backdropOpacity = opacity
-            desktopBlurEnabled = blur
-            isTranslucentGlass = opacity < 0.99
-        }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-    }
-
     func notifyPointerMoved() {
         if isTypingChromeDimmed {
-            withAnimation(.easeOut(duration: 0.28)) {
+            withAnimation(.easeOut(duration: 0.22)) {
                 isTypingChromeDimmed = false
             }
         }
@@ -364,6 +431,7 @@ final class TypingViewModel {
         liveWPM = 0
         liveRawWPM = 0
         liveAccuracy = 100
+        keystrokePulse = 0
         totalKeystrokes = 0
         correctKeystrokes = 0
         errorsThisSecond = 0
@@ -440,10 +508,14 @@ final class TypingViewModel {
     // MARK: - Keystroke Handling (Zero-Latency Local Key Monitor)
 
     func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard selectedTab == .type else { return false }
+        // Never intercept keystrokes while overlays, preferences, or History are open
+        guard !isShowingCommandPalette,
+              !isShowingOnboarding,
+              !isShowingSettings,
+              selectedTab == .type
+        else { return false }
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        // Let standard Cmd shortcuts pass through to menu bar
         if flags.contains(.command) {
             return false
         }
@@ -467,7 +539,7 @@ final class TypingViewModel {
             return true
         }
 
-        // Return while on Results screen -> next test; in Zen mode -> finish test
+        // Return while on Results screen -> next test; in Zen mode -> finish/commit
         if keyCode == 36 || keyCode == 76 {
             if phase == .finished {
                 restartTest()
@@ -500,13 +572,11 @@ final class TypingViewModel {
 
         guard let chars = event.characters, !chars.isEmpty else { return false }
 
-        // Space
         if chars == " " {
             handleSpace()
             return true
         }
 
-        // Printable scalar(s)
         guard let scalar = chars.unicodeScalars.first,
               !CharacterSet.controlCharacters.contains(scalar)
         else { return false }
@@ -521,7 +591,7 @@ final class TypingViewModel {
         testStartDate = Date()
         lastSampledSecond = 0
 
-        withAnimation(.easeOut(duration: 0.45)) {
+        withAnimation(.easeOut(duration: 0.35)) {
             isTypingChromeDimmed = true
         }
 
@@ -551,7 +621,6 @@ final class TypingViewModel {
         guard currentWordIndex < words.count else { return }
         let target = words[currentWordIndex]
 
-        // Cap extra overflow characters to keep line layout tidy (Monkeytype caps at +12)
         if currentInput.count >= target.count + 12 {
             return
         }
@@ -584,7 +653,6 @@ final class TypingViewModel {
         pulseKeystroke()
         updateLiveMetrics()
 
-        // Auto-finish on the exact last character of the final word (Monkeytype behavior for Words & Quote!)
         if (mode == .words || mode == .quote || isMissedWordsPractice),
            currentWordIndex == words.count - 1,
            currentInput == target {
@@ -599,7 +667,6 @@ final class TypingViewModel {
         }
 
         guard phase == .running else { return }
-        // Ignore leading space on empty word
         guard !currentInput.isEmpty else { return }
         guard currentWordIndex < words.count else { return }
 
@@ -619,7 +686,6 @@ final class TypingViewModel {
         currentWordIndex += 1
         currentInput = ""
 
-        // Keep time mode supplied with fresh words forever
         if mode == .time && !isMissedWordsPractice && words.count - currentWordIndex < 40 {
             let more = WordBank.generateWords(
                 count: 60,
@@ -663,7 +729,6 @@ final class TypingViewModel {
             return
         }
 
-        // Classic Monkeytype: step back to previous word if it had a typo
         if mode != .zen && currentWordIndex > 0 {
             let prevIndex = currentWordIndex - 1
             if typedWords[prevIndex] != words[prevIndex] {
@@ -740,59 +805,18 @@ final class TypingViewModel {
         }
     }
 
-    private func computeCharBreakdown() -> (correct: Int, incorrect: Int, extra: Int, missed: Int) {
-        if mode == .zen {
-            let total = words.reduce(0) { $0 + $1.count + 1 } + currentInput.count
-            return (total, 0, 0, 0)
-        }
-
-        var correct = 0
-        var incorrect = 0
-        var extra = 0
-        var missed = 0
-
-        let lastActive = min(words.count - 1, currentWordIndex)
-        guard lastActive >= 0 else { return (0, 0, 0, 0) }
-
-        for wIdx in 0...lastActive {
-            let target = Array(words[wIdx])
-            let typed = Array(wIdx == currentWordIndex ? currentInput : typedWords[wIdx])
-            let isCompletedWord = wIdx < currentWordIndex || (wIdx == currentWordIndex && typed.count == target.count && phase == .finished)
-
-            let overlap = min(target.count, typed.count)
-            for cIdx in 0..<overlap {
-                if typed[cIdx] == target[cIdx] {
-                    correct += 1
-                } else {
-                    incorrect += 1
-                }
-            }
-            if typed.count > target.count {
-                extra += typed.count - target.count
-            } else if isCompletedWord && typed.count < target.count {
-                missed += target.count - typed.count
-            }
-
-            // Count space after completed words
-            if wIdx < currentWordIndex {
-                if typed == target {
-                    correct += 1
-                } else {
-                    incorrect += 1
-                }
-            }
-        }
-        return (correct, incorrect, extra, missed)
-    }
-
     private func updateLiveMetrics() {
-        let minutes = max(0.015, elapsedSeconds / 60.0)
-        let stats = computeCharBreakdown()
-        liveWPM = max(0, (Double(stats.correct) / 5.0) / minutes)
-        liveRawWPM = max(0, (Double(totalKeystrokes) / 5.0) / minutes)
-        liveAccuracy = totalKeystrokes > 0
-            ? min(100, max(0, (Double(correctKeystrokes) / Double(totalKeystrokes)) * 100.0))
-            : 100.0
+        let stats = TypingMetrics.computeCharBreakdown(
+            mode: mode,
+            words: words,
+            typedWords: typedWords,
+            currentWordIndex: currentWordIndex,
+            currentInput: currentInput,
+            isFinished: phase == .finished
+        )
+        liveWPM = TypingMetrics.computeWPM(correctChars: stats.correct, elapsedSeconds: elapsedSeconds)
+        liveRawWPM = TypingMetrics.computeRawWPM(totalKeystrokes: totalKeystrokes, elapsedSeconds: elapsedSeconds)
+        liveAccuracy = TypingMetrics.computeAccuracy(correctKeystrokes: correctKeystrokes, totalKeystrokes: totalKeystrokes)
     }
 
     func finishTest() {
@@ -801,6 +825,7 @@ final class TypingViewModel {
         tickerTask = nil
         phase = .finished
         isTypingChromeDimmed = false
+        keystrokePulse = 0
 
         if let start = testStartDate {
             let realElapsed = Date().timeIntervalSince(start)
@@ -808,9 +833,15 @@ final class TypingViewModel {
         }
 
         updateLiveMetrics()
-        let stats = computeCharBreakdown()
+        let stats = TypingMetrics.computeCharBreakdown(
+            mode: mode,
+            words: words,
+            typedWords: typedWords,
+            currentWordIndex: currentWordIndex,
+            currentInput: currentInput,
+            isFinished: true
+        )
 
-        // Ensure final sample point exists for short tests
         let finalSec = max(1, Int(elapsedSeconds.rounded()))
         if samples.last?.second != finalSec {
             samples.append(
@@ -823,7 +854,7 @@ final class TypingViewModel {
             )
         }
 
-        let consistency = computeConsistency(from: samples)
+        let consistency = TypingMetrics.computeConsistency(from: samples)
         let subVal: Int = switch mode {
         case .time: isMissedWordsPractice ? words.count : timeLimit
         case .words: words.count
@@ -852,7 +883,7 @@ final class TypingViewModel {
             extraChars: stats.extra,
             missedChars: stats.missed,
             elapsedSeconds: elapsedSeconds,
-            themeID: themeID,
+            surfaceMode: surfaceMode,
             quoteAuthor: currentQuoteAuthor,
             samples: samples,
             isPersonalBest: isPB
@@ -871,16 +902,6 @@ final class TypingViewModel {
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
-    private func computeConsistency(from points: [TestSamplePoint]) -> Double {
-        let values = points.map(\.rawWpm).filter { $0 > 0 }
-        guard values.count >= 2 else { return 100.0 }
-        let mean = values.reduce(0, +) / Double(values.count)
-        guard mean > 1 else { return 100.0 }
-        let variance = values.reduce(0) { $0 + pow($1 - mean, 2) } / Double(values.count)
-        let cv = sqrt(variance) / mean
-        return max(0, min(100, (1.0 - cv) * 100.0))
-    }
-
     // MARK: - History & Utilities
 
     func personalBest(mode: TestMode, subValue: Int) -> TestResultRecord? {
@@ -890,16 +911,32 @@ final class TypingViewModel {
     }
 
     func clearHistory() {
+        guard !history.isEmpty else { return }
+        let backup = history
         history = []
+        inspectedHistoryRecord = nil
         persistence.saveHistory([])
+        showBanner(
+            "Cleared \(backup.count) \(backup.count == 1 ? "session" : "sessions")",
+            undoHistory: backup,
+            duration: 7.5
+        )
     }
 
-    func copyLastResultSummary() {
-        guard let r = lastResult else { return }
+    func undoClearHistory() {
+        guard let backup = undoClearedHistoryBackup else { return }
+        history = backup
+        persistence.saveHistory(backup)
+        showBanner("Restored \(backup.count) \(backup.count == 1 ? "session" : "sessions")", duration: 2.8)
+    }
+
+    func copyResultSummary(_ record: TestResultRecord? = nil) {
+        guard let r = record ?? lastResult else { return }
         let text = "Cadence · \(Int(r.wpm.rounded())) WPM · \(Int(r.accuracy.rounded()))% acc · \(Int(r.consistency.rounded()))% cons (\(r.modeBadge))"
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        showBanner("Copied result summary to clipboard", duration: 2.2)
     }
 
     func revealDataFolderInFinder() {

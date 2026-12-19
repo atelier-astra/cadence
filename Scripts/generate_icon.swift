@@ -1,201 +1,226 @@
+import AppKit
 import CoreGraphics
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 
-/// Pure CoreGraphics Retina .icns generator for Cadence (zero iconutil/sips dependency).
-func drawIcon(size: Int) -> Data? {
-    let s = CGFloat(size)
-    let colorSpace = CGColorSpaceCreateDeviceRGB()
-    guard let ctx = CGContext(
-        data: nil,
-        width: size,
-        height: size,
-        bitsPerComponent: 8,
-        bytesPerRow: 0,
-        space: colorSpace,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    ) else { return nil }
+// =============================================================================
+// Atelier Astra M2 Icon Generator — Cadence
+// Matte Mineral Slate squircle + Warm Chalk open keycap & vertical caret
+// + single Warm Ochre cadence beat dot.
+// =============================================================================
 
-    ctx.interpolationQuality = .high
-    ctx.setAllowsAntialiasing(true)
-    ctx.setShouldAntialias(true)
-
-    // macOS Squircle Base
-    let pad = s * 0.085
-    let rect = CGRect(x: pad, y: pad, width: s - pad * 2, height: s - pad * 2)
-    let cornerR = rect.width * 0.225
-    let squircle = CGPath(roundedRect: rect, cornerWidth: cornerR, cornerHeight: cornerR, transform: nil)
-
-    ctx.saveGState()
-    ctx.addPath(squircle)
-    ctx.clip()
-
-    // Deep Slate-Obsidian Gradient
-    let bgColors = [
-        CGColor(red: 0.05, green: 0.075, blue: 0.125, alpha: 1.0),
-        CGColor(red: 0.075, green: 0.105, blue: 0.165, alpha: 1.0),
-        CGColor(red: 0.03, green: 0.042, blue: 0.075, alpha: 1.0)
-    ] as CFArray
-    if let grad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 0.52, 1.0]) {
-        ctx.drawLinearGradient(
-            grad,
-            start: CGPoint(x: rect.minX, y: rect.maxY),
-            end: CGPoint(x: rect.maxX, y: rect.minY),
-            options: []
-        )
-    }
-
-    // Soft Glacial & Amber Ambient Blooms
-    if let bloom1 = CGGradient(
-        colorsSpace: colorSpace,
-        colors: [
-            CGColor(red: 0.56, green: 0.80, blue: 0.96, alpha: 0.34),
-            CGColor(red: 0.56, green: 0.80, blue: 0.96, alpha: 0.0)
-        ] as CFArray,
-        locations: [0.0, 1.0]
-    ) {
-        ctx.drawRadialGradient(
-            bloom1,
-            startCenter: CGPoint(x: s * 0.32, y: s * 0.72),
-            startRadius: 0,
-            endCenter: CGPoint(x: s * 0.32, y: s * 0.72),
-            endRadius: s * 0.52,
-            options: []
-        )
-    }
-
-    if let bloom2 = CGGradient(
-        colorsSpace: colorSpace,
-        colors: [
-            CGColor(red: 0.96, green: 0.74, blue: 0.44, alpha: 0.24),
-            CGColor(red: 0.96, green: 0.74, blue: 0.44, alpha: 0.0)
-        ] as CFArray,
-        locations: [0.0, 1.0]
-    ) {
-        ctx.drawRadialGradient(
-            bloom2,
-            startCenter: CGPoint(x: s * 0.74, y: s * 0.28),
-            startRadius: 0,
-            endCenter: CGPoint(x: s * 0.74, y: s * 0.28),
-            endRadius: s * 0.42,
-            options: []
-        )
-    }
-
-    // Sculpted Floating Liquid Glass Keycap (outer bevel + inner top-dish)
-    let capW = s * 0.54
-    let capRect = CGRect(x: (s - capW) / 2, y: (s - capW) / 2, width: capW, height: capW)
-    let capPath = CGPath(roundedRect: capRect, cornerWidth: capW * 0.24, cornerHeight: capW * 0.24, transform: nil)
-
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.02), blur: s * 0.06, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.55))
-    ctx.addPath(capPath)
-    ctx.setFillColor(CGColor(red: 0.10, green: 0.135, blue: 0.20, alpha: 0.88))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    // Specular rim on keycap
-    ctx.addPath(capPath)
-    ctx.setStrokeColor(CGColor(red: 0.85, green: 0.93, blue: 1.0, alpha: 0.35))
-    ctx.setLineWidth(max(1.0, s * 0.010))
-    ctx.strokePath()
-
-    // Inner recessed keycap dish
-    let dishInset = capW * 0.12
-    let dishRect = capRect.insetBy(dx: dishInset, dy: dishInset).offsetBy(dx: 0, dy: s * 0.012)
-    let dishPath = CGPath(roundedRect: dishRect, cornerWidth: dishRect.width * 0.22, cornerHeight: dishRect.width * 0.22, transform: nil)
-    ctx.saveGState()
-    ctx.addPath(dishPath)
-    ctx.clip()
-    if let dishGrad = CGGradient(
-        colorsSpace: colorSpace,
-        colors: [
-            CGColor(red: 0.16, green: 0.21, blue: 0.30, alpha: 0.92),
-            CGColor(red: 0.08, green: 0.11, blue: 0.17, alpha: 0.95)
-        ] as CFArray,
-        locations: [0.0, 1.0]
-    ) {
-        ctx.drawLinearGradient(
-            dishGrad,
-            start: CGPoint(x: dishRect.minX, y: dishRect.maxY),
-            end: CGPoint(x: dishRect.maxX, y: dishRect.minY),
-            options: []
-        )
-    }
-    ctx.restoreGState()
-
-    // Luminous Horological Caret Beam + Cadence Pulse Dots inside the keycap
-    let beamW = max(2.0, s * 0.042)
-    let beamH = s * 0.21
-    let beamRect = CGRect(x: s * 0.44 - beamW / 2, y: s * 0.50 - beamH / 2 + s * 0.01, width: beamW, height: beamH)
-    let beamPath = CGPath(roundedRect: beamRect, cornerWidth: beamW / 2, cornerHeight: beamW / 2, transform: nil)
-
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.045, color: CGColor(red: 0.56, green: 0.82, blue: 0.98, alpha: 0.95))
-    ctx.addPath(beamPath)
-    ctx.setFillColor(CGColor(red: 0.92, green: 0.97, blue: 1.0, alpha: 1.0))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    // Warm Golden Cadence Trailing Dot (echoing Monkeytype + Horology)
-    let dotR = s * 0.036
-    let dotRect = CGRect(x: s * 0.57 - dotR, y: s * 0.43 - dotR, width: dotR * 2, height: dotR * 2)
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.03, color: CGColor(red: 0.96, green: 0.74, blue: 0.44, alpha: 0.9))
-    ctx.setFillColor(CGColor(red: 0.96, green: 0.76, blue: 0.46, alpha: 1.0))
-    ctx.fillEllipse(in: dotRect)
-    ctx.restoreGState()
-
-    ctx.restoreGState()
-
-    // Outer Squircle Specular Hairline
-    ctx.addPath(squircle)
-    ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.22))
-    ctx.setLineWidth(max(1.0, s * 0.008))
-    ctx.strokePath()
-
-    guard let image = ctx.makeImage() else { return nil }
-    let out = NSMutableData()
-    guard let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else {
-        return nil
-    }
-    CGImageDestinationAddImage(dest, image, nil)
-    guard CGImageDestinationFinalize(dest) else { return nil }
-    return out as Data
-}
-
-func makeICNS(outputPath: String) throws {
-    let entries: [(String, Int)] = [
-        ("icp4", 16),
-        ("icp5", 32),
-        ("icp6", 64),
-        ("ic07", 128),
-        ("ic08", 256),
-        ("ic09", 512),
-        ("ic10", 1024)
-    ]
-
-    var body = Data()
-    for (typeCode, size) in entries {
-        guard let png = drawIcon(size: size) else { continue }
-        body.append(typeCode.data(using: .ascii)!)
-        var chunkLen = UInt32(8 + png.count).bigEndian
-        body.append(Data(bytes: &chunkLen, count: 4))
-        body.append(png)
-    }
-
-    var icns = Data("icns".utf8)
-    var totalLen = UInt32(8 + body.count).bigEndian
-    icns.append(Data(bytes: &totalLen, count: 4))
-    icns.append(body)
-
-    try icns.write(to: URL(fileURLWithPath: outputPath), options: .atomic)
-    print("Generated native ICNS (\(icns.count) bytes) at \(outputPath)")
-}
-
-guard CommandLine.arguments.count >= 2 else {
+guard CommandLine.arguments.count > 1 else {
     fputs("Usage: swift generate_icon.swift <output.icns>\n", stderr)
     exit(1)
 }
-try makeICNS(outputPath: CommandLine.arguments[1])
+
+let outputPath = CommandLine.arguments[1]
+
+/// Draws an open rounded-square keycap path with a clean gap at the upper-right corner,
+/// creating unmistakable visual kinship with Atelier Astra's M2 studio mark family.
+func openKeycapPath(rect: CGRect, cornerRadius r: CGFloat) -> CGPath {
+    let p = CGMutablePath()
+    let minX = rect.minX, maxX = rect.maxX
+    let minY = rect.minY, maxY = rect.maxY
+
+    // CoreGraphics y-axis points UP:
+    // top = maxY, bottom = minY, upper-right gap sits between top edge (before TR curve) and right edge (below TR curve).
+    let topGapEndX = maxX - r * 1.45
+    let rightGapStartY = maxY - r * 1.45
+
+    // Start on right edge just below the upper-right opening, trace clockwise down around BR -> BL -> TL -> top edge
+    p.move(to: CGPoint(x: maxX, y: rightGapStartY))
+    // Right edge down to bottom-right corner
+    p.addLine(to: CGPoint(x: maxX, y: minY + r))
+    p.addArc(tangent1End: CGPoint(x: maxX, y: minY), tangent2End: CGPoint(x: maxX - r, y: minY), radius: r)
+    // Bottom edge to bottom-left corner
+    p.addLine(to: CGPoint(x: minX + r, y: minY))
+    p.addArc(tangent1End: CGPoint(x: minX, y: minY), tangent2End: CGPoint(x: minX, y: minY + r), radius: r)
+    // Left edge up to top-left corner
+    p.addLine(to: CGPoint(x: minX, y: maxY - r))
+    p.addArc(tangent1End: CGPoint(x: minX, y: maxY), tangent2End: CGPoint(x: minX + r, y: maxY), radius: r)
+    // Top edge stopping before upper-right gap
+    p.addLine(to: CGPoint(x: topGapEndX, y: maxY))
+
+    return p
+}
+
+func renderIcon(pixelSize: Int) -> Data? {
+    let size = CGFloat(pixelSize)
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: pixelSize,
+        pixelsHigh: pixelSize,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .calibratedRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    ) else { return nil }
+
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+
+    guard let nsCtx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+    NSGraphicsContext.current = nsCtx
+    let ctx = nsCtx.cgContext
+    ctx.setAllowsAntialiasing(true)
+    ctx.setShouldAntialias(true)
+
+    let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    func srgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor {
+        CGColor(colorSpace: cs, components: [r, g, b, a]) ?? CGColor(red: r, green: g, blue: b, alpha: a)
+    }
+
+    // Standard macOS Big Sur / Sequoia / Tahoe squircle inset
+    let margin = size * 0.092
+    let cardRect = CGRect(x: margin, y: margin, width: size - margin * 2, height: size - margin * 2)
+    let side = cardRect.width
+    let cr = side * 0.225
+    let cardPath = CGPath(roundedRect: cardRect, cornerWidth: cr, cornerHeight: cr, transform: nil)
+
+    // Soft outer Dock drop shadow
+    ctx.saveGState()
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -size * 0.018),
+        blur: size * 0.038,
+        color: srgb(0, 0, 0, 0.42)
+    )
+    ctx.addPath(cardPath)
+    ctx.setFillColor(srgb(0.094, 0.106, 0.102))
+    ctx.fillPath()
+    ctx.restoreGState()
+
+    // Clip to squircle
+    ctx.saveGState()
+    ctx.addPath(cardPath)
+    ctx.clip()
+
+    // Matte Mineral Blackboard vertical light falloff (#202423 -> #181B1A -> #121514)
+    if let slateGrad = CGGradient(
+        colorsSpace: cs,
+        colors: [
+            srgb(0.125, 0.141, 0.137),
+            srgb(0.094, 0.106, 0.102),
+            srgb(0.072, 0.082, 0.079)
+        ] as CFArray,
+        locations: [0, 0.52, 1]
+    ) {
+        ctx.drawLinearGradient(
+            slateGrad,
+            start: CGPoint(x: cardRect.midX, y: cardRect.maxY),
+            end: CGPoint(x: cardRect.midX, y: cardRect.minY),
+            options: []
+        )
+    }
+
+    // Subtle procedural matte chalkboard grain (skipped on tiny 16-32px icons to stay ultra-crisp)
+    if pixelSize >= 64 {
+        var state: UInt64 = 0x517C_C1B7_2722_0A95
+        func nextRand() -> CGFloat {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return CGFloat((state >> 33) & 0xFFFF) / 65535.0
+        }
+        let grainCount = Int(min(9_000, side * 11))
+        for _ in 0..<grainCount {
+            let x = cardRect.minX + nextRand() * side
+            let y = cardRect.minY + nextRand() * side
+            let bright = nextRand() > 0.5
+            ctx.setFillColor(bright ? srgb(0.96, 0.94, 0.90, 0.028) : srgb(0.04, 0.05, 0.04, 0.042))
+            let d: CGFloat = (side >= 256 && nextRand() > 0.86) ? 1.8 : 1.1
+            ctx.fill(CGRect(x: x, y: y, width: d, height: d))
+        }
+    }
+
+    // M2 Cadence Mark:
+    // 1. Open architectural keycap frame in warm chalk (#F1EDE4)
+    let keycapSide = side * 0.52
+    let strokeScale: CGFloat = pixelSize <= 32 ? 0.088 : 0.064
+    let strokeW = max(1.4, side * strokeScale)
+    let keycapRect = CGRect(
+        x: cardRect.midX - keycapSide * 0.5 - side * 0.008,
+        y: cardRect.midY - keycapSide * 0.5 - side * 0.008,
+        width: keycapSide,
+        height: keycapSide
+    )
+    let keycapCorner = keycapSide * 0.24
+
+    ctx.saveGState()
+    if pixelSize >= 128 {
+        ctx.setShadow(
+            offset: CGSize(width: 0, height: -strokeW * 0.14),
+            blur: strokeW * 0.32,
+            color: srgb(0, 0, 0, 0.42)
+        )
+    }
+    ctx.setStrokeColor(srgb(0.945, 0.929, 0.894))
+    ctx.setLineWidth(strokeW)
+    ctx.setLineCap(.round)
+    ctx.setLineJoin(.round)
+    ctx.addPath(openKeycapPath(rect: keycapRect, cornerRadius: keycapCorner))
+    ctx.strokePath()
+
+    // 2. Crisp vertical typing caret stroke centered inside keycap (warm chalk #F1EDE4)
+    let caretX = keycapRect.midX
+    let caretHalfH = keycapSide * 0.23
+    ctx.move(to: CGPoint(x: caretX, y: keycapRect.midY - caretHalfH))
+    ctx.addLine(to: CGPoint(x: caretX, y: keycapRect.midY + caretHalfH))
+    ctx.strokePath()
+    ctx.restoreGState()
+
+    // 3. Single warm ochre cadence beat dot (#E5B567) nestled cleanly in the upper-right opening
+    let dotR = max(1.3, strokeW * 0.86)
+    let dotCenter = CGPoint(
+        x: keycapRect.maxX - keycapCorner * 0.22,
+        y: keycapRect.maxY - keycapCorner * 0.22
+    )
+    ctx.saveGState()
+    if pixelSize >= 128 {
+        ctx.setShadow(
+            offset: CGSize(width: 0, height: -strokeW * 0.14),
+            blur: strokeW * 0.34,
+            color: srgb(0, 0, 0, 0.44)
+        )
+    }
+    ctx.setFillColor(srgb(0.898, 0.710, 0.404))
+    ctx.fillEllipse(in: CGRect(x: dotCenter.x - dotR, y: dotCenter.y - dotR, width: dotR * 2, height: dotR * 2))
+    ctx.restoreGState()
+
+    // Subtle matte specular squircle catchlight rim
+    ctx.addPath(cardPath)
+    ctx.setStrokeColor(srgb(0.96, 0.94, 0.90, 0.12))
+    ctx.setLineWidth(max(1.0, side * 0.006))
+    ctx.strokePath()
+
+    ctx.restoreGState()
+
+    return rep.representation(using: .png, properties: [:])
+}
+
+let entries: [(String, Int)] = [
+    ("icp4", 16),
+    ("icp5", 32),
+    ("icp6", 64),
+    ("ic07", 128),
+    ("ic08", 256),
+    ("ic09", 512),
+    ("ic10", 1024)
+]
+
+var body = Data()
+for (typeCode, px) in entries {
+    guard let png = renderIcon(pixelSize: px) else { continue }
+    body.append(typeCode.data(using: .ascii)!)
+    var chunkLen = UInt32(8 + png.count).bigEndian
+    body.append(Data(bytes: &chunkLen, count: 4))
+    body.append(png)
+}
+
+var icns = Data("icns".utf8)
+var totalLen = UInt32(8 + body.count).bigEndian
+icns.append(Data(bytes: &totalLen, count: 4))
+icns.append(body)
+
+try icns.write(to: URL(fileURLWithPath: outputPath), options: .atomic)
+print("Generated Cadence M2 AppIcon.icns (\(icns.count) bytes) at \(outputPath)")

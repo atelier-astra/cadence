@@ -1,248 +1,356 @@
+import CadenceCore
 import SwiftUI
 
 struct HistoryView: View {
     @Bindable var vm: TypingViewModel
+    let palette: StudioPalette
 
     private static let dateFormatter: DateFormatter = {
         let df = DateFormatter()
-        df.dateStyle = .short
+        df.dateStyle = .medium
         df.timeStyle = .short
         return df
     }()
 
     var body: some View {
-        VStack(spacing: 16) {
-            // Top 3 Overview Metric Cards
-            HStack(spacing: 14) {
-                overviewCard(
-                    title: "Best Speed",
-                    value: vm.bestOverallWPM > 0 ? "\(Int(vm.bestOverallWPM.rounded()))" : "—",
-                    unit: "wpm",
-                    icon: "crown.fill",
-                    accent: vm.theme.secondaryAccent
-                )
-                overviewCard(
-                    title: "Recent Avg",
-                    value: vm.averageWPM > 0 ? "\(Int(vm.averageWPM.rounded()))" : "—",
-                    unit: "wpm",
-                    icon: "speedometer",
-                    accent: vm.theme.accent
-                )
-                overviewCard(
-                    title: "Avg Accuracy",
-                    value: vm.history.isEmpty ? "—" : "\(Int(vm.averageAccuracy.rounded()))%",
-                    unit: "\(vm.history.count) tests",
-                    icon: "checkmark.seal.fill",
-                    accent: vm.theme.accent
-                )
-            }
-
-            HStack(alignment: .top, spacing: 16) {
-                // Left Column: Personal Best Matrix (Time & Words)
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Personal Bests")
-                        .font(.system(size: 16, design: .serif))
-                        .foregroundStyle(Color.white)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("TIME")
-                            .font(.system(size: 10, weight: .semibold))
-                            .tracking(1.6)
-                            .foregroundStyle(Color.white.opacity(0.42))
-
-                        HStack(spacing: 8) {
-                            ForEach([15, 30, 60, 120], id: \.self) { secs in
-                                pbCell(label: "\(secs)s", record: vm.personalBest(mode: .time, subValue: secs))
-                            }
-                        }
+        if let inspected = vm.inspectedHistoryRecord {
+            ResultsView(
+                vm: vm,
+                result: inspected,
+                palette: palette,
+                isHistoryInspection: true,
+                onBackToHistory: {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        vm.inspectedHistoryRecord = nil
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("WORDS")
-                            .font(.system(size: 10, weight: .semibold))
-                            .tracking(1.6)
-                            .foregroundStyle(Color.white.opacity(0.42))
-
-                        HStack(spacing: 8) {
-                            ForEach([10, 25, 50, 100], id: \.self) { count in
-                                pbCell(label: "\(count)w", record: vm.personalBest(mode: .words, subValue: count))
-                            }
-                        }
-                    }
-
-                    if vm.history.count >= 2 {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("RECENT PACE TREND")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .tracking(1.5)
-                                    .foregroundStyle(Color.white.opacity(0.42))
-                                Spacer()
-                                Text("last \(min(16, vm.history.count))")
-                                    .font(.system(size: 9.5))
-                                    .foregroundStyle(Color.white.opacity(0.36))
-                            }
-                            HistorySparkline(
-                                values: vm.history.prefix(16).reversed().map(\.wpm),
-                                accent: vm.theme.accent
-                            )
-                            .frame(height: 44)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
                 }
-                .padding(18)
-                .frame(width: 344, height: 320, alignment: .topLeading)
-                .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.accent)
+            )
+        } else {
+            historyLedger
+        }
+    }
 
-                // Right Column: Recent Tests Log
-                VStack(alignment: .leading, spacing: 12) {
+    private var historyLedger: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 22) {
+                // Header
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("ARCHIVE & RECORDS")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(1.3)
+                            .foregroundStyle(palette.inkTertiary)
+                        Text("History")
+                            .font(.system(size: 26, design: .serif))
+                            .foregroundStyle(palette.inkPrimary)
+                    }
+
+                    Spacer()
+
+                    HStack(spacing: 8) {
+                        Button {
+                            vm.revealDataFolderInFinder()
+                        } label: {
+                            Label("Data Folder", systemImage: "folder")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(palette.inkSecondary)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 5.5)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(palette.hairlineStrong, lineWidth: 0.8)
+                                )
+                        }
+                        .buttonStyle(StudioTactileButtonStyle())
+
+                        if !vm.history.isEmpty {
+                            Button {
+                                vm.clearHistory()
+                            } label: {
+                                Text("Clear History")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(palette.terracotta)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 5.5)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(palette.terracotta.opacity(0.45), lineWidth: 0.8)
+                                    )
+                            }
+                            .buttonStyle(StudioTactileButtonStyle())
+                            .help("Clear all saved sessions (reversible via ⌘Z Undo)")
+                        }
+                    }
+                }
+
+                // Joined 4-Cell Summary Index Strip
+                HStack(spacing: 0) {
+                    summaryCell(
+                        eyebrow: "BEST SPEED",
+                        value: vm.bestOverallWPM > 0 ? "\(Int(vm.bestOverallWPM.rounded()))" : "—",
+                        unit: "wpm",
+                        accent: palette.amber
+                    )
+                    verticalRule
+                    summaryCell(
+                        eyebrow: "RECENT AVG",
+                        value: vm.averageWPM > 0 ? "\(Int(vm.averageWPM.rounded()))" : "—",
+                        unit: "wpm",
+                        accent: palette.inkPrimary
+                    )
+                    verticalRule
+                    summaryCell(
+                        eyebrow: "AVG ACCURACY",
+                        value: vm.history.isEmpty ? "—" : "\(Int(vm.averageAccuracy.rounded()))%",
+                        unit: "last 20",
+                        accent: palette.sage
+                    )
+                    verticalRule
+                    summaryCell(
+                        eyebrow: "SESSIONS",
+                        value: "\(vm.history.count)",
+                        unit: "logged",
+                        accent: palette.slate
+                    )
+                }
+                .background(palette.surfaceSubtle)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+
+                // Personal Bests Matrix + Sparkline
+                HStack(alignment: .top, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("PERSONAL BESTS · TIME")
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(palette.inkTertiary)
+
+                        HStack(spacing: 0) {
+                            ForEach(Array([15, 30, 60, 120].enumerated()), id: \.element) { idx, secs in
+                                pbCell(label: "\(secs)s", record: vm.personalBest(mode: .time, subValue: secs))
+                                if idx < 3 { verticalRule }
+                            }
+                        }
+                        .background(palette.surfaceSubtle)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.75)
+                        )
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("PERSONAL BESTS · WORDS")
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(palette.inkTertiary)
+
+                        HStack(spacing: 0) {
+                            ForEach(Array([10, 25, 50, 100].enumerated()), id: \.element) { idx, count in
+                                pbCell(label: "\(count)w", record: vm.personalBest(mode: .words, subValue: count))
+                                if idx < 3 { verticalRule }
+                            }
+                        }
+                        .background(palette.surfaceSubtle)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.75)
+                        )
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+
+                if vm.history.count >= 2 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("RECENT PACE TREND")
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .tracking(1.2)
+                                .foregroundStyle(palette.inkTertiary)
+                            Spacer()
+                            Text("Last \(min(20, vm.history.count)) sessions")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(palette.inkTertiary)
+                        }
+                        HistorySparkline(
+                            values: vm.history.prefix(20).reversed().map(\.wpm),
+                            palette: palette
+                        )
+                        .frame(height: 54)
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                // Flat Hairline-Ruled Recent Sessions Ledger
+                VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("Recent Sessions")
-                            .font(.system(size: 16, design: .serif))
-                            .foregroundStyle(Color.white)
+                        Text("RECENT SESSIONS")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(palette.inkTertiary)
                         Spacer()
                         if !vm.history.isEmpty {
-                            Button("Clear") {
-                                vm.clearHistory()
-                            }
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.white.opacity(0.44))
-                            .buttonStyle(.plain)
+                            Text("Click any row to inspect curve")
+                                .font(.system(size: 10.5, design: .serif))
+                                .italic()
+                                .foregroundStyle(palette.inkTertiary)
                         }
                     }
+                    .padding(.bottom, 10)
+
+                    Rectangle().fill(palette.hairlineStrong).frame(height: 0.85)
 
                     if vm.history.isEmpty {
                         VStack(spacing: 8) {
-                            Image(systemName: "keyboard")
-                                .font(.system(size: 24, weight: .light))
-                                .foregroundStyle(vm.theme.accent.opacity(0.7))
-                            Text("Complete a typing test to build your cadence history.")
-                                .font(.system(size: 13.5, design: .serif))
+                            Text("No typing sessions recorded yet.")
+                                .font(.system(size: 15, design: .serif))
                                 .italic()
-                                .foregroundStyle(Color.white.opacity(0.46))
-                                .multilineTextAlignment(.center)
+                                .foregroundStyle(palette.inkSecondary)
+                            Text("Finish a Time, Words, or Quote test and your pace curves will appear here.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.inkTertiary)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 44)
                     } else {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            VStack(spacing: 7) {
-                                ForEach(vm.history.prefix(40)) { item in
-                                    let t = CadenceTheme.forID(item.themeID)
-                                    HStack(spacing: 12) {
-                                        Circle()
-                                            .fill(t.accent)
-                                            .frame(width: 7, height: 7)
-                                            .shadow(color: t.accent.opacity(0.8), radius: 4)
+                        // Column Header Row
+                        HStack(spacing: 12) {
+                            Text("SPEED")
+                                .frame(width: 112, alignment: .leading)
+                            Text("ACC")
+                                .frame(width: 56, alignment: .trailing)
+                            Text("CONS")
+                                .frame(width: 56, alignment: .trailing)
+                            Text("MODE")
+                                .frame(width: 150, alignment: .leading)
+                            Spacer()
+                            Text("RECORDED")
+                                .frame(width: 150, alignment: .trailing)
+                        }
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundStyle(palette.inkTertiary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
 
-                                        VStack(alignment: .leading, spacing: 1.5) {
-                                            HStack(spacing: 6) {
-                                                Text("\(Int(item.wpm.rounded())) wpm")
-                                                    .font(.system(size: 13.5, weight: .semibold))
-                                                    .monospacedDigit()
-                                                    .foregroundStyle(Color.white.opacity(0.94))
-                                                Text("· \(Int(item.accuracy.rounded()))% acc")
-                                                    .font(.system(size: 12))
-                                                    .monospacedDigit()
-                                                    .foregroundStyle(Color.white.opacity(0.54))
-                                                if item.isPersonalBest {
-                                                    Image(systemName: "crown.fill")
-                                                        .font(.system(size: 9.5))
-                                                        .foregroundStyle(vm.theme.secondaryAccent)
-                                                }
-                                            }
-                                            Text("\(item.modeBadge) · \(item.wordSet.title) · \(Self.dateFormatter.string(from: item.timestamp))")
-                                                .font(.system(size: 10.5))
-                                                .foregroundStyle(Color.white.opacity(0.40))
-                                        }
+                        Rectangle().fill(palette.hairline).frame(height: 0.75)
 
-                                        Spacer()
-
-                                        Text("\(Int(item.consistency.rounded()))%")
-                                            .font(.system(size: 11.5, weight: .medium))
-                                            .monospacedDigit()
-                                            .foregroundStyle(t.accent.opacity(0.85))
-                                            .help("Pace consistency")
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8.5)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                            .fill(Color.white.opacity(0.045))
-                                    )
+                        ForEach(vm.history.prefix(60)) { item in
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    vm.inspectedHistoryRecord = item
                                 }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    HStack(spacing: 7) {
+                                        Text("\(Int(item.wpm.rounded())) wpm")
+                                            .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                            .monospacedDigit()
+                                            .foregroundStyle(palette.inkPrimary)
+                                        if item.isPersonalBest {
+                                            StudioStampBadge(text: "PB", tint: palette.amber)
+                                        }
+                                    }
+                                    .frame(width: 112, alignment: .leading)
+
+                                    Text("\(Int(item.accuracy.rounded()))%")
+                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(item.accuracy >= 95 ? palette.sage : palette.inkSecondary)
+                                        .frame(width: 56, alignment: .trailing)
+
+                                    Text("\(Int(item.consistency.rounded()))%")
+                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(palette.inkSecondary)
+                                        .frame(width: 56, alignment: .trailing)
+
+                                    Text("\(item.modeBadge) · \(item.wordSet.title)")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(palette.inkSecondary)
+                                        .lineLimit(1)
+                                        .frame(width: 150, alignment: .leading)
+
+                                    Spacer()
+
+                                    Text(Self.dateFormatter.string(from: item.timestamp))
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .foregroundStyle(palette.inkTertiary)
+                                        .frame(width: 150, alignment: .trailing)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 9)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .studioLedgerRow(palette: palette)
+
+                            Rectangle().fill(palette.hairline).frame(height: 0.75)
                         }
                     }
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 320, maxHeight: 320)
-                .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.secondaryAccent)
             }
+            .padding(.horizontal, 36)
+            .padding(.top, 42)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 920, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 850)
     }
 
-    private func overviewCard(title: String, value: String, unit: String, icon: String, accent: Color) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(accent)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(accent.opacity(0.14)))
+    private var verticalRule: some View {
+        Rectangle().fill(palette.hairline).frame(width: 0.75)
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.50))
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(value)
-                        .font(.system(size: 24, weight: .light))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white)
-                    Text(unit)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.white.opacity(0.46))
-                }
+    private func summaryCell(eyebrow: String, value: String, unit: String, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(eyebrow)
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(palette.inkTertiary)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(value)
+                    .font(.system(size: 26, weight: .regular, design: .serif))
+                    .monospacedDigit()
+                    .foregroundStyle(accent)
+                Text(unit)
+                    .font(.system(size: 11, design: .serif))
+                    .italic()
+                    .foregroundStyle(palette.inkSecondary)
             }
-            Spacer()
         }
-        .padding(14)
-        .frame(maxWidth: .infinity)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), tint: accent)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func pbCell(label: String, record: TestResultRecord?) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.46))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.inkTertiary)
             Text(record != nil ? "\(Int(record!.wpm.rounded()))" : "—")
-                .font(.system(size: 22, weight: .light))
+                .font(.system(size: 22, weight: .regular, design: .serif))
                 .monospacedDigit()
-                .foregroundStyle(record != nil ? vm.theme.accent : Color.white.opacity(0.28))
+                .foregroundStyle(record != nil ? palette.inkPrimary : palette.inkTertiary)
             Text(record != nil ? "\(Int(record!.accuracy.rounded()))%" : " ")
-                .font(.system(size: 10))
+                .font(.system(size: 10, design: .monospaced))
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.42))
+                .foregroundStyle(record != nil ? palette.sage : palette.inkTertiary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(Color.white.opacity(0.045))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.7)
-                )
-        )
+        .padding(.vertical, 11)
     }
 }
 
 private struct HistorySparkline: View {
     let values: [Double]
-    let accent: Color
+    let palette: StudioPalette
 
     var body: some View {
         Canvas { ctx, size in
@@ -252,10 +360,19 @@ private struct HistorySparkline: View {
             let w = size.width
             let h = size.height
 
+            // Subtle baseline + midline hairlines
+            for frac in [0.0, 0.5, 1.0] {
+                let y = CGFloat(frac) * (h - 8) + 4
+                var rule = Path()
+                rule.move(to: CGPoint(x: 0, y: y))
+                rule.addLine(to: CGPoint(x: w, y: y))
+                ctx.stroke(rule, with: .color(palette.hairline), lineWidth: 0.65)
+            }
+
             let pts: [CGPoint] = values.enumerated().map { idx, v in
                 let x = CGFloat(idx) / CGFloat(values.count - 1) * w
                 let norm = (v - minV) / (maxV - minV)
-                let y = h - CGFloat(norm) * (h - 8) - 4
+                let y = h - CGFloat(norm) * (h - 10) - 5
                 return CGPoint(x: x, y: y)
             }
 
@@ -274,14 +391,14 @@ private struct HistorySparkline: View {
             ctx.fill(
                 area,
                 with: .linearGradient(
-                    Gradient(colors: [accent.opacity(0.24), accent.opacity(0.0)]),
+                    Gradient(colors: [palette.amber.opacity(palette.isDark ? 0.16 : 0.14), palette.amber.opacity(0.0)]),
                     startPoint: CGPoint(x: 0, y: 0),
                     endPoint: CGPoint(x: 0, y: h)
                 )
             )
-            ctx.stroke(path, with: .color(accent), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            ctx.stroke(path, with: .color(palette.amber), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
             if let last = pts.last {
-                ctx.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(.white))
+                ctx.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(palette.inkPrimary))
             }
         }
     }

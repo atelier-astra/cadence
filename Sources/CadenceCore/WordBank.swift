@@ -1,12 +1,17 @@
 import Foundation
 
-struct QuoteEntry: Sendable {
-    let text: String
-    let author: String
+public struct QuoteEntry: Sendable, Equatable {
+    public let text: String
+    public let author: String
+
+    public init(text: String, author: String) {
+        self.text = text
+        self.author = author
+    }
 }
 
-enum WordBank {
-    static let english200: [String] = [
+public enum WordBank {
+    public static let english200: [String] = [
         "the", "be", "of", "and", "a", "to", "in", "he", "have", "it",
         "that", "for", "they", "with", "as", "not", "on", "she", "at", "by",
         "this", "we", "you", "do", "but", "from", "or", "which", "one", "would",
@@ -29,24 +34,24 @@ enum WordBank {
         "group", "play", "stand", "increase", "early", "course", "change", "help", "line", "light"
     ]
 
-    static let englishExtended: [String] = english200 + [
-        "rhythm", "cadence", "horizon", "glass", "quiet", "clarity", "moment", "pattern", "signal", "craft",
+    public static let englishExtended: [String] = english200 + [
+        "rhythm", "cadence", "horizon", "paper", "quiet", "clarity", "moment", "pattern", "signal", "craft",
         "motion", "simple", "subtle", "balance", "surface", "shadow", "lantern", "forest", "harbor", "mirror",
         "river", "breeze", "silver", "velvet", "winter", "autumn", "summer", "spring", "marble", "cedar",
-        "quartz", "cobalt", "indigo", "amber", "violet", "crystal", "smooth", "steady", "gentle", "bright",
+        "quartz", "slate", "ochre", "amber", "mineral", "chalk", "smooth", "steady", "gentle", "bright",
         "narrow", "silent", "deep", "calm", "clear", "crisp", "warm", "fluid", "swift", "focus",
         "breath", "listen", "wander", "gather", "create", "design", "refine", "sculpt", "measure", "compose",
         "connect", "observe", "reflect", "capture", "sustain", "explore", "achieve", "inspire", "imagine", "remember",
-        "journey", "chapter", "archive", "compass", "pendulum", "solstice", "eclipse", "aurora", "glacier", "meadow",
+        "journey", "chapter", "archive", "compass", "pendulum", "solstice", "eclipse", "drafting", "glacier", "meadow",
         "canyon", "summit", "valley", "island", "garden", "window", "bridge", "station", "library", "studio",
-        "archive", "gallery", "theorem", "concept", "method", "context", "element", "quality", "feature", "process",
+        "ledger", "gallery", "theorem", "concept", "method", "context", "element", "quality", "feature", "process",
         "version", "channel", "network", "machine", "display", "keyboard", "feather", "whisper", "echo", "shimmer",
-        "sparkle", "flicker", "glimmer", "drifting", "floating", "glowing", "flowing", "shining", "turning", "resting",
+        "linseed", "graphite", "cotton", "drifting", "floating", "measured", "flowing", "shining", "turning", "resting",
         "morning", "evening", "midnight", "twilight", "daylight", "moonlight", "starlight", "sunlight", "rainfall", "snowfall",
-        "mountain", "ocean", "current", "tide", "shore", "beacon", "voyage", "horizon", "zenith", "meridian"
+        "mountain", "ocean", "current", "tide", "shore", "beacon", "voyage", "meridian", "zenith", "atelier"
     ]
 
-    static let codeWords: [String] = [
+    public static let codeWords: [String] = [
         "func", "struct", "enum", "protocol", "class", "actor", "async", "await", "return", "guard",
         "let", "var", "const", "final", "static", "private", "public", "import", "export", "default",
         "switch", "case", "break", "continue", "while", "for", "else", "where", "throws", "catch",
@@ -62,7 +67,7 @@ enum WordBank {
         "kernel", "cache", "index", "query", "schema", "commit", "branch", "merge", "rebase", "deploy"
     ]
 
-    static let quotes: [QuoteEntry] = [
+    public static let quotes: [QuoteEntry] = [
         QuoteEntry(
             text: "Simplicity is about subtracting the obvious and adding the meaningful.",
             author: "John Maeda"
@@ -77,7 +82,7 @@ enum WordBank {
         ),
         QuoteEntry(
             text: "Speed is a byproduct of accuracy and calm rhythm. When the hands stop rushing, the words begin to flow.",
-            author: "Studio Note"
+            author: "Atelier Astra"
         ),
         QuoteEntry(
             text: "We are what we repeatedly do. Excellence, then, is not an act, but a habit.",
@@ -117,7 +122,7 @@ enum WordBank {
         ),
         QuoteEntry(
             text: "A quiet room, a clear intention, and steady cadence will outpace frantic energy every single day.",
-            author: "Studio Note"
+            author: "Atelier Astra"
         ),
         QuoteEntry(
             text: "Programs must be written for people to read, and only incidentally for machines to execute.",
@@ -137,13 +142,14 @@ enum WordBank {
         )
     ]
 
-    static func generateWords(
+    public static func generateWords(
         count: Int,
         wordSet: WordSet,
         includePunctuation: Bool,
         includeNumbers: Bool,
         allowCapitals: Bool = true
     ) -> [String] {
+        guard count > 0 else { return [] }
         let source: [String] = switch wordSet {
         case .english200: english200
         case .englishExtended: englishExtended
@@ -201,7 +207,7 @@ enum WordBank {
         return result
     }
 
-    static func randomQuote(excluding previous: String? = nil) -> QuoteEntry {
+    public static func randomQuote(excluding previous: String? = nil) -> QuoteEntry {
         let pool = quotes.filter { $0.text != previous }
         return (pool.isEmpty ? quotes : pool).randomElement() ?? quotes[0]
     }

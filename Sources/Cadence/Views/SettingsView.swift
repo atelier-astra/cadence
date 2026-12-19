@@ -1,333 +1,474 @@
+import CadenceCore
 import SwiftUI
 
 struct SettingsView: View {
     @Bindable var vm: TypingViewModel
+    let palette: StudioPalette
 
-    private var shownOpacityPercent: Int {
-        Int(((vm.isTranslucentGlass ? vm.backdropOpacity : 1.0) * 100).rounded())
-    }
+    private let shortcuts: [(String, String)] = [
+        ("Tab", "Instant restart"),
+        ("⌥⌫", "Clear current word"),
+        ("⌘R", "Restart test"),
+        ("⇧⌘R", "Repeat exact words"),
+        ("⌘K", "Command Palette"),
+        ("⌥⌘T", "Flip Paper / Blackboard"),
+        ("⌘\\", "Collapse / expand rail"),
+        ("⌘G", "Toggle frosted surface"),
+        ("⌘M", "Mute / unmute switch audio"),
+        ("⌘,", "Open / close Preferences"),
+        ("⌘Z", "Undo clear history")
+    ]
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Studio Preferences")
-                        .font(.system(size: 21, design: .serif))
-                        .foregroundStyle(Color.white)
-                    Text("Tune mechanical switch acoustics, caret motion, and Liquid Glass translucency")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.48))
-                }
-                Spacer()
-                Button {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        vm.selectedTab = .type
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("Back to Typing")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6.5)
-                    .liquidGlass(in: Capsule(), tint: vm.theme.accent, fillOpacity: 0.20)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 4)
+        HStack(spacing: 0) {
+            // Left Scrollable Preferences Pane
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Header
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("STUDIO CALIBRATION")
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .tracking(1.3)
+                                .foregroundStyle(palette.inkTertiary)
+                            Text("Preferences")
+                                .font(.system(size: 26, design: .serif))
+                                .foregroundStyle(palette.inkPrimary)
+                        }
 
-            HStack(alignment: .top, spacing: 16) {
-                // LEFT COLUMN: Acoustics & Caret
-                VStack(alignment: .leading, spacing: 12) {
+                        Spacer()
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                vm.isShowingSettings = false
+                            }
+                        } label: {
+                            Text("Done")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(palette.ctaInk)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(palette.ctaFill))
+                        }
+                        .buttonStyle(StudioTactileButtonStyle())
+                        .keyboardShortcut(.cancelAction)
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 1. Studio Surface (Match macOS / Blackboard / Paper + Frosted Slider + Motion)
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionEyebrow("STUDIO SURFACE")
+
+                        HStack(spacing: 10) {
+                            ForEach(StudioSurfaceMode.allCases) { mode in
+                                let active = vm.surfaceMode == mode
+                                Button {
+                                    vm.surfaceMode = mode
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack(spacing: 6) {
+                                            surfaceSwatch(for: mode)
+                                            Text(mode.label)
+                                                .font(.system(size: 12, weight: active ? .semibold : .medium))
+                                                .foregroundStyle(palette.inkPrimary)
+                                        }
+                                        Text(mode.subtitle)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(palette.inkSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(11)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(active ? palette.surfaceElevated : palette.surfaceSubtle)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                    .strokeBorder(active ? palette.inkPrimary : palette.hairline, lineWidth: active ? 1.2 : 0.8)
+                                            )
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        prefToggle(
+                            title: "Translucent Window Surface",
+                            subtitle: "Frosted behind-window blur that lets your desktop softly show through Paper or Blackboard (⌘G)",
+                            isOn: $vm.isTranslucentGlass
+                        )
+                        .padding(.top, 4)
+
+                        StudioDraftingSlider(
+                            title: "Translucency Intensity",
+                            value: Binding(
+                                get: { vm.isTranslucentGlass ? vm.translucencyLevel : 0.0 },
+                                set: { next in
+                                    vm.translucencyLevel = next
+                                    if next > 0.01 && !vm.isTranslucentGlass {
+                                        vm.isTranslucentGlass = true
+                                    }
+                                }
+                            ),
+                            palette: palette,
+                            defaultValue: 1.0,
+                            leadingLabel: "MATTE",
+                            trailingLabel: "FROSTED"
+                        )
+                        .opacity(vm.isTranslucentGlass ? 1.0 : 0.55)
+
+                        prefToggle(
+                            title: "Subtle Studio Motion",
+                            subtitle: "Spring caret glide, rolling numerals & active border beams — strictly 0% idle CPU",
+                            isOn: $vm.subtleMotionEnabled
+                        )
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 2. Switch Acoustics
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            sectionEyebrow("SWITCH ACOUSTICS")
+                            Spacer()
+                            Button {
+                                vm.previewSwitchSound()
+                            } label: {
+                                Label("Test Key", systemImage: "waveform")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(palette.amber)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .strokeBorder(palette.amber.opacity(0.45), lineWidth: 0.8)
+                                    )
+                            }
+                            .buttonStyle(StudioTactileButtonStyle())
+                        }
+
+                        StudioSegmentedControl(
+                            items: SwitchSoundProfile.allCases,
+                            selection: Binding(
+                                get: { vm.switchProfile },
+                                set: { next in
+                                    vm.switchProfile = next
+                                    if next != .silent {
+                                        vm.isSoundEnabled = true
+                                        vm.previewSwitchSound()
+                                    }
+                                }
+                            ),
+                            title: { $0.title },
+                            palette: palette
+                        )
+
+                        Text(vm.switchProfile.subtitle)
+                            .font(.system(size: 10.5, design: .serif))
+                            .italic()
+                            .foregroundStyle(palette.inkSecondary)
+
+                        StudioDraftingSlider(
+                            title: "Keystroke Volume",
+                            value: Binding(
+                                get: { vm.isSoundEnabled && vm.switchProfile != .silent ? vm.soundVolume : 0.0 },
+                                set: { next in
+                                    vm.soundVolume = next
+                                    if next > 0.01 && !vm.isSoundEnabled {
+                                        vm.isSoundEnabled = true
+                                    }
+                                }
+                            ),
+                            palette: palette,
+                            defaultValue: 0.74,
+                            leadingLabel: "QUIET",
+                            trailingLabel: "FULL"
+                        )
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 3. Caret, Typography & Ghost Pace
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionEyebrow("CARET & TYPOGRAPHY")
+
+                        HStack(spacing: 18) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Caret Style")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(palette.inkSecondary)
+                                StudioSegmentedControl(
+                                    items: CaretStyle.allCases,
+                                    selection: $vm.caretStyle,
+                                    title: { $0.title },
+                                    palette: palette,
+                                    compact: true
+                                )
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Type Scale")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(palette.inkSecondary)
+                                StudioSegmentedControl(
+                                    items: FontScalePreset.allCases,
+                                    selection: $vm.fontScale,
+                                    title: { $0.title },
+                                    palette: palette,
+                                    compact: true
+                                )
+                            }
+                        }
+
+                        prefToggle(
+                            title: "Smooth Gliding Caret",
+                            subtitle: "Spring-interpolated caret movement between glyphs",
+                            isOn: $vm.smoothCaret
+                        )
+
+                        prefToggle(
+                            title: "Show Live WPM & Accuracy",
+                            subtitle: "Display rolling speed and accuracy while typing",
+                            isOn: $vm.showLiveWPM
+                        )
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 4. Ghost Pace Caret
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionEyebrow("GHOST PACE CARET")
+
+                        StudioSegmentedControl(
+                            items: PaceCaretMode.allCases,
+                            selection: $vm.paceCaretMode,
+                            title: { $0.title },
+                            palette: palette
+                        )
+
+                        if vm.paceCaretMode != .off {
+                            StudioDraftingSlider(
+                                title: "Target Pace",
+                                value: Binding(
+                                    get: { Double(vm.paceTargetWPM) },
+                                    set: { vm.paceTargetWPM = Int($0.rounded()) }
+                                ),
+                                palette: palette,
+                                range: 30.0...180.0,
+                                stepCount: 30,
+                                defaultValue: 80.0,
+                                leadingLabel: "30 WPM",
+                                trailingLabel: "180 WPM",
+                                valueFormatter: { "\(Int($0.rounded())) wpm" }
+                            )
+                        }
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 5. Typing Discipline
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionEyebrow("TYPING DISCIPLINE")
+
+                        prefToggle(
+                            title: "Blind Mode",
+                            subtitle: "Hide terracotta error highlights until the session finishes",
+                            isOn: $vm.blindMode
+                        )
+                        prefToggle(
+                            title: "Stop on Error",
+                            subtitle: "Require the exact letter before advancing the caret",
+                            isOn: $vm.stopOnError
+                        )
+                        prefToggle(
+                            title: "Capital Letters",
+                            subtitle: "Off = lowercase only across quotes, punctuation & code",
+                            isOn: $vm.allowCapitals
+                        )
+                    }
+
+                    Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                    // 6. Welcome Setup Replay
                     HStack {
-                        Text("Acoustics & Caret")
-                            .font(.system(size: 15.5, design: .serif))
-                            .foregroundStyle(Color.white)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Welcome Setup")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(palette.inkPrimary)
+                            Text("Revisit surface choice, switch acoustics audition, and shortcuts")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(palette.inkSecondary)
+                        }
                         Spacer()
                         Button {
-                            vm.previewSwitchSound()
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                vm.replayOnboarding()
+                            }
                         } label: {
-                            Label("Test Key", systemImage: "waveform")
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(vm.theme.accent)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4.5)
-                                .liquidGlass(in: Capsule(), tint: vm.theme.accent, fillOpacity: 0.16)
+                            Text("Replay…")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(palette.inkPrimary)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 5)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .strokeBorder(palette.hairlineStrong, lineWidth: 0.85)
+                                )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(StudioTactileButtonStyle())
                     }
+                }
+                .padding(.horizontal, 30)
+                .padding(.top, 42)
+                .padding(.bottom, 28)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // Switch Profile Selector
-                    HStack(spacing: 5) {
-                        ForEach(SwitchSoundProfile.allCases) { profile in
-                            let active = vm.switchProfile == profile
-                            Button {
-                                vm.switchProfile = profile
-                                if profile != .silent {
-                                    vm.isSoundEnabled = true
-                                    vm.previewSwitchSound()
-                                }
-                            } label: {
-                                Text(profile.title)
-                                    .font(.system(size: 10.5, weight: active ? .semibold : .regular))
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .foregroundStyle(active ? Color.white : Color.white.opacity(0.54))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
+            Rectangle().fill(palette.hairline).frame(width: 1)
+
+            // Right Quiet Reference Column: Keyboard Shortcuts & Studio Data
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("REFERENCE")
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(palette.inkTertiary)
+                    Text("Shortcuts")
+                        .font(.system(size: 18, design: .serif))
+                        .foregroundStyle(palette.inkPrimary)
+                }
+
+                Rectangle().fill(palette.hairline).frame(height: 0.85)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ForEach(shortcuts, id: \.0) { key, desc in
+                            HStack(spacing: 10) {
+                                Text(desc)
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.inkSecondary)
+                                Spacer()
+                                Text(key)
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(palette.inkPrimary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                            .fill(active ? vm.theme.accent.opacity(0.22) : Color.white.opacity(0.05))
+                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                            .fill(palette.surfaceSubtle)
                                             .overlay(
-                                                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                                    .strokeBorder(active ? vm.theme.accent.opacity(0.55) : Color.white.opacity(0.08), lineWidth: 0.8)
+                                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
                                             )
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .padding(.vertical, 7.5)
+
+                            Rectangle().fill(palette.hairline).frame(height: 0.75)
                         }
                     }
-
-                    // Switch Volume
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text("Keystroke Volume")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.76))
-                            Spacer()
-                            Text("\(Int((vm.soundVolume * 100).rounded()))%")
-                                .font(.system(size: 11, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(vm.theme.accent)
-                        }
-                        Slider(value: $vm.soundVolume, in: 0...1)
-                            .tint(vm.theme.accent)
-                    }
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    // Caret Style & Font Size
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Caret Style")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.74))
-                            HStack(spacing: 5) {
-                                ForEach(CaretStyle.allCases) { style in
-                                    pillChip(style.title, active: vm.caretStyle == style) {
-                                        vm.caretStyle = style
-                                    }
-                                }
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Type Scale")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.74))
-                            HStack(spacing: 5) {
-                                ForEach(FontScalePreset.allCases) { scale in
-                                    pillChip(scale.title, active: vm.fontScale == scale) {
-                                        vm.fontScale = scale
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    settingToggleRow(
-                        title: "Smooth Gliding Caret",
-                        subtitle: "Spring-interpolated caret movement",
-                        isOn: $vm.smoothCaret
-                    )
-
-                    settingToggleRow(
-                        title: "Show Live WPM & Accuracy",
-                        subtitle: nil,
-                        isOn: $vm.showLiveWPM
-                    )
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    // Ghost Pace Caret Controls
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Ghost Pace Caret")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.90))
-                            Spacer()
-                            if vm.paceCaretMode != .off {
-                                Text("\(vm.paceTargetWPM) wpm target")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(vm.theme.secondaryAccent)
-                            }
-                        }
-
-                        HStack(spacing: 5) {
-                            ForEach(PaceCaretMode.allCases) { pMode in
-                                pillChip(pMode.title, active: vm.paceCaretMode == pMode) {
-                                    vm.paceCaretMode = pMode
-                                }
-                            }
-                        }
-
-                        if vm.paceCaretMode != .off {
-                            Slider(
-                                value: Binding(
-                                    get: { Double(vm.paceTargetWPM) },
-                                    set: { vm.paceTargetWPM = Int(($0 / 5.0).rounded() * 5.0) }
-                                ),
-                                in: 30...180
-                            )
-                            .tint(vm.theme.secondaryAccent)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 412, maxHeight: 412, alignment: .topLeading)
-                .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.accent)
 
-                // RIGHT COLUMN: Glass & Discipline
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Glass & Behavior")
-                        .font(.system(size: 15.5, design: .serif))
-                        .foregroundStyle(Color.white)
+                Spacer(minLength: 8)
 
-                    HStack(spacing: 6) {
-                        opacityPresetChip("Crystal", opacity: 0.16, blur: false)
-                        opacityPresetChip("Frosted", opacity: 0.40, blur: true)
-                        opacityPresetChip("Smoked", opacity: 0.68, blur: true)
-                        opacityPresetChip("Deep", opacity: 1.0, blur: true)
-                    }
+                Rectangle().fill(palette.hairline).frame(height: 0.85)
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text("Backdrop Opacity")
+                VStack(alignment: .leading, spacing: 10) {
+                    Button {
+                        vm.revealDataFolderInFinder()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 11))
+                            Text("Open Data Folder")
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.76))
-                            Spacer()
-                            Text("\(shownOpacityPercent)%")
-                                .font(.system(size: 11, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(vm.theme.accent)
                         }
-                        Slider(
-                            value: Binding(
-                                get: { vm.isTranslucentGlass ? vm.backdropOpacity : 1.0 },
-                                set: { vm.setBackdropOpacity($0) }
-                            ),
-                            in: 0.08...1.0
+                        .foregroundStyle(palette.inkPrimary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(palette.surfaceSubtle)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(palette.hairlineStrong, lineWidth: 0.8)
+                                )
                         )
-                        .tint(vm.theme.accent)
                     }
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    settingToggleRow(
-                        title: "Frosted Desktop Blur",
-                        subtitle: "Off = pure see-through glass HUD",
-                        isOn: $vm.desktopBlurEnabled
-                    )
-
-                    settingToggleRow(
-                        title: "Blind Mode",
-                        subtitle: "Hide red error highlights until test finishes",
-                        isOn: $vm.blindMode
-                    )
-
-                    settingToggleRow(
-                        title: "Stop on Error",
-                        subtitle: "Require the exact letter before advancing",
-                        isOn: $vm.stopOnError
-                    )
-
-                    settingToggleRow(
-                        title: "Capital Letters",
-                        subtitle: "Off = lowercase only in quotes, punct & code",
-                        isOn: $vm.allowCapitals
-                    )
-
-                    Spacer(minLength: 0)
+                    .buttonStyle(StudioTactileButtonStyle())
 
                     HStack(spacing: 8) {
-                        Button {
-                            vm.revealDataFolderInFinder()
-                        } label: {
-                            Label("Data Folder", systemImage: "folder")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.80))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5.5)
-                                .liquidGlass(in: Capsule(), tint: .white, fillOpacity: 0.12)
+                        StudioCadenceMark(size: 16, color: palette.inkPrimary, accentColor: palette.amber)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Cadence 2.0.0")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(palette.inkPrimary)
+                            Text("Atelier Astra · Calm things, carefully made.")
+                                .font(.system(size: 9.5, design: .serif))
+                                .italic()
+                                .foregroundStyle(palette.inkTertiary)
                         }
-                        .buttonStyle(.plain)
-
-                        Spacer()
-
-                        AtelierAstraSignature(productName: "Cadence", version: "1.0")
                     }
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 412, maxHeight: 412, alignment: .topLeading)
-                .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: vm.theme.secondaryAccent)
             }
-        }
-        .frame(maxWidth: 850)
-    }
-
-    private func pillChip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 10.5, weight: active ? .semibold : .regular))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(active ? Color.white : Color.white.opacity(0.54))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5.5)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(active ? vm.theme.accent.opacity(0.22) : Color.white.opacity(0.05))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(active ? vm.theme.accent.opacity(0.55) : Color.white.opacity(0.08), lineWidth: 0.75)
-                        )
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func opacityPresetChip(_ title: String, opacity: Double, blur: Bool) -> some View {
-        let current = vm.isTranslucentGlass ? vm.backdropOpacity : 1.0
-        let active = abs(current - opacity) < 0.06 && (opacity >= 0.99 || vm.desktopBlurEnabled == blur)
-        return pillChip(title, active: active) {
-            vm.applyOpacityPreset(opacity: opacity, blur: blur)
+            .padding(.horizontal, 22)
+            .padding(.top, 42)
+            .padding(.bottom, 26)
+            .frame(width: 276)
+            .frame(maxHeight: .infinity)
         }
     }
 
-    private func settingToggleRow(title: String, subtitle: String?, isOn: Binding<Bool>) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
+    private func sectionEyebrow(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            .tracking(1.2)
+            .foregroundStyle(palette.inkTertiary)
+    }
+
+    @ViewBuilder
+    private func surfaceSwatch(for mode: StudioSurfaceMode) -> some View {
+        switch mode {
+        case .blackboard:
+            Circle()
+                .fill(StudioPalette.blackboard.canvas)
+                .overlay(Circle().strokeBorder(palette.hairlineStrong, lineWidth: 1))
+                .frame(width: 13, height: 13)
+        case .paper:
+            Circle()
+                .fill(StudioPalette.paper.canvas)
+                .overlay(Circle().strokeBorder(palette.hairlineStrong, lineWidth: 1))
+                .frame(width: 13, height: 13)
+        case .system:
+            ZStack {
+                Circle().fill(StudioPalette.paper.canvas)
+                Circle()
+                    .trim(from: 0, to: 0.5)
+                    .fill(StudioPalette.blackboard.canvas)
+                    .rotationEffect(.degrees(90))
+                Circle().strokeBorder(palette.hairlineStrong, lineWidth: 1)
+            }
+            .frame(width: 13, height: 13)
+        }
+    }
+
+    private func prefToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.90))
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.white.opacity(0.45))
-                }
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(palette.inkPrimary)
+                Text(subtitle)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(palette.inkSecondary)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
             Toggle("", isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .tint(vm.theme.accent)
+                .tint(palette.sage)
         }
     }
 }
